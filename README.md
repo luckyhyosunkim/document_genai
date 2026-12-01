@@ -38,3 +38,23 @@ Install these before setting up `backend/` or `frontend/`:
 | [uv](https://docs.astral.sh/uv/getting-started/installation/) | latest    | Backend deps + `data/download.py` | `curl -LsSf https://astral.sh/uv/install.sh \| sh`           |
 | [Node.js](https://nodejs.org/)                                | 20+ (LTS) | Frontend toolchain                | nodejs.org or `nvm install --lts`                            |
 | [pnpm](https://pnpm.io/installation)                          | latest    | Frontend package manager          | `corepack enable && corepack prepare pnpm@latest --activate` |
+
+## Running locally
+
+To be added during the build. Setup guides:
+
+- [Supabase](docs/guides/supabase-setup.md) — account, hosted project (dashboard or CLI)
+- [Backend](docs/guides/backend-setup.md)
+- [Frontend](docs/guides/frontend-setup.md)
+
+## Sample SEC data
+
+Use the standalone downloader to fetch a small local 10-K sample from SEC EDGAR.
+Edit the params at the top of `data/download.py`, especially `USER_AGENT`, then run:
+
+```bash
+uv run data/download.py
+```
+
+By default this downloads the latest 5 10-K filings for AAPL, MSFT, NVDA, AMZN, and GOOGL into year folders under `data/downloads/` and writes a `manifest.json`.
+Downloaded files are gitignored; the `data/` folder itself stays in git for the script and notes.
