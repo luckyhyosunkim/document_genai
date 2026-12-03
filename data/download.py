@@ -3,6 +3,7 @@ from urllib import request
 import json
 from datetime import UTC, datetime
 import time
+import shutil
 
 USER_AGENT = "Document GenAI lukcyhyosunkim@gmail.com"
 OUTPUT_DIR = Path(__file__).resolve().parent / "downloads"
@@ -15,6 +16,7 @@ COMPANY_CIKS = {
     "GOOGL": "0001652044",
 }
 FILINGS_PER_COMPANY = 5
+CLEAR_OUTPUT_DIR = True
 
 
 def get_json(url: str) -> dict:
@@ -64,6 +66,10 @@ def extract_10k_filings(submission, target_years):
 
 
 def download_filings():
+    if CLEAR_OUTPUT_DIR and OUTPUT_DIR.exists():
+        shutil.rmtree(OUTPUT_DIR)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
     manifest = {
         "downloaded_count": 0,
         "filings": [],
