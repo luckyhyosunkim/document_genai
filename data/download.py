@@ -36,8 +36,16 @@ def extract_10k_filings(submission, target_years):
         recent["reportDate"],
         strict=True,
     ):
-        print(form, accession, document, filing_date, report_date)
-        break
+        year = (report_date or filing_date)[:4]
+        if form == "10-K" and year in target_years:
+            filings.append({
+                "year": year,
+                "form": form,
+                "accession_number": accession,
+                "primary_document": document,
+                "filing_date": filing_date,
+                "report_date": report_date,
+            })
     return filings
 
 
@@ -45,14 +53,15 @@ def download_filings():
     for ticker in TICKERS:
         print(f"Downloading {ticker} filings...")
         cik = COMPANY_CIKS[ticker]
-        # submission = get_json(
-        #     f"https://data.sec.gov/submissions/CIK{cik}.json")
+        submission = get_json(
+            f"https://data.sec.gov/submissions/CIK{cik}.json")
 
     current_year = datetime.now(UTC).year
     years = range(current_year - FILINGS_PER_COMPANY, current_year)
     target_years = {str(year) for year in years}
 
-    extract_10k_filings(submission, target_years)
+    result = extract_10k_filings(submission, target_years)
+    print(result)
 
     manifest = {
         "downloaded_count": 0,
