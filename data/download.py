@@ -1,6 +1,7 @@
 from pathlib import Path
 from urllib import request
 import json
+from datetime import UTC, datetime
 
 USER_AGENT = "Document GenAI lukcyhyosunkim@gmail.com"
 OUTPUT_DIR = Path(__file__).resolve().parent / "downloads"
@@ -12,6 +13,10 @@ COMPANY_CIKS = {
     "AMZN": "0001018724",
     "GOOGL": "0001652044",
 }
+FILINGS_PER_COMPANY = 5
+
+
+def extract_10k_filings():
 
 
 def get_json(url: str) -> dict:
@@ -27,8 +32,14 @@ def download_filings():
     for ticker in TICKERS:
         print(f"Downloading {ticker} filings...")
         cik = COMPANY_CIKS[ticker]
-        submission = get_json(
-            f"https://data.sec.gov/submissions/CIK{cik}.json")
+        # submission = get_json(
+        #     f"https://data.sec.gov/submissions/CIK{cik}.json")
+
+    current_year = datetime.now(UTC).year
+    years = range(current_year - FILINGS_PER_COMPANY, current_year)
+    print(list(years))
+    target_years = {str(year) for year in years}
+    print(type(target_years))
 
     manifest = {
         "downloaded_count": 0,
