@@ -5,12 +5,12 @@ from datetime import UTC, datetime
 
 USER_AGENT = "Document GenAI lukcyhyosunkim@gmail.com"
 OUTPUT_DIR = Path(__file__).resolve().parent / "downloads"
-TICKERS = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"]
+TICKERS = ["AAPL", "MSFT", "NVDA", "TSLA", "GOOGL"]
 COMPANY_CIKS = {
     "AAPL": "0000320193",
     "MSFT": "0000789019",
     "NVDA": "0001045810",
-    "AMZN": "0001018724",
+    "TSLA": "0001318605",
     "GOOGL": "0001652044",
 }
 FILINGS_PER_COMPANY = 5
@@ -50,18 +50,25 @@ def extract_10k_filings(submission, target_years):
 
 
 def download_filings():
+    current_year = datetime.now(UTC).year
+    years = range(current_year - FILINGS_PER_COMPANY, current_year)
+    target_years = {str(year) for year in years}
+
     for ticker in TICKERS:
         print(f"Downloading {ticker} filings...")
         cik = COMPANY_CIKS[ticker]
         submission = get_json(
             f"https://data.sec.gov/submissions/CIK{cik}.json")
 
-    current_year = datetime.now(UTC).year
-    years = range(current_year - FILINGS_PER_COMPANY, current_year)
-    target_years = {str(year) for year in years}
+        filings = extract_10k_filings(submission, target_years)
 
-    result = extract_10k_filings(submission, target_years)
-    print(result)
+        for filing in filings[:2]:
+            accession_path = filing["accession_number"].replace("-", "")
+            source_url = (
+                "https://www.sec.gov/Archives/edgar/data/"
+                f"{int(cik)}/{accession_path}/{filing['primary_document']}"
+            )
+            print(source_url)
 
     manifest = {
         "downloaded_count": 0,
