@@ -16,9 +16,6 @@ COMPANY_CIKS = {
 FILINGS_PER_COMPANY = 5
 
 
-def extract_10k_filings():
-
-
 def get_json(url: str) -> dict:
     req = request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
@@ -26,6 +23,22 @@ def get_json(url: str) -> dict:
 
     with request.urlopen(req, timeout=30) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def extract_10k_filings(submission, target_years):
+    recent = submission["filings"]["recent"]
+    filings = []
+    for form, accession, document, filing_date, report_date in zip(
+        recent["form"],
+        recent["accessionNumber"],
+        recent["primaryDocument"],
+        recent["filingDate"],
+        recent["reportDate"],
+        strict=True,
+    ):
+        print(form, accession, document, filing_date, report_date)
+        break
+    return filings
 
 
 def download_filings():
@@ -37,9 +50,9 @@ def download_filings():
 
     current_year = datetime.now(UTC).year
     years = range(current_year - FILINGS_PER_COMPANY, current_year)
-    print(list(years))
     target_years = {str(year) for year in years}
-    print(type(target_years))
+
+    extract_10k_filings(submission, target_years)
 
     manifest = {
         "downloaded_count": 0,
