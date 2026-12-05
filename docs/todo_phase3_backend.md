@@ -4,14 +4,12 @@ Phase 3 adds an authenticated chat API. Users can create and list their own thre
 
 ## 1. Check implementation status
 
-| Status | Step | Where to verify |
-| --- | --- | --- |
-| Done | Register authenticated routes for listing and creating threads and reading message history | [Chat router](../backend/app/api/chat.py) and [FastAPI registration](../backend/app/main.py) |
-| Done | Validate AI SDK UI messages and stream the stub over SSE | [Request and response models](../backend/app/chat/schemas.py) and [Stream encoder](../backend/app/chat/stream.py) |
-| Done | Save both messages in one transaction before reporting stream success, and replay duplicate sends | [Supabase chat queries](../backend/app/database/chats.py) and [Alembic revision 0002](../backend/alembic/versions/0002_commit_chat_turn.py) |
-| Done | Return `403` for another user's thread and keep history reads behind row-level security | [Ownership check and user-scoped history](../backend/app/database/chats.py) |
-| Verified locally | Exercise the routes and migration with controlled credentials and data | [Route tests](../backend/tests/chat/test_routes.py) and the checks below |
-| Pending | Apply and verify the migration on a test Supabase project, then verify the browser transport | [Test project checklist](#4-verify-on-a-test-supabase-project) |
+- [x] Register authenticated routes to list threads, create threads, and load message history. [Chat router](../backend/app/api/chat.py) · [FastAPI registration](../backend/app/main.py)
+- [x] Validate AI SDK UI messages and stream a stubbed reply over SSE. [Request models](../backend/app/chat/schemas.py) · [Stream encoder](../backend/app/chat/stream.py)
+- [x] Save the user and assistant messages in one transaction before sending the stream's success event. Replay a duplicate send without adding rows. [Supabase chat queries](../backend/app/database/chats.py) · [Alembic revision 0002](../backend/alembic/versions/0002_commit_chat_turn.py)
+- [x] Return `403` for another user's thread and apply row-level security to history reads. [Ownership check and history queries](../backend/app/database/chats.py)
+- [x] Verify the routes, migration, and stream-to-history flow locally. [Route tests](../backend/tests/chat/test_routes.py) · [Local verification results](#local-verification-results)
+- [ ] Verify against a hosted test Supabase project. [Test project checklist](#4-verify-on-a-test-supabase-project)
 
 ## 2. Use the HTTP contract
 
@@ -87,7 +85,7 @@ sequenceDiagram
     end
 ```
 
-The stream uses `Content-Type: text/event-stream` and `x-vercel-ai-ui-message-stream: v1`. FastAPI exposes the protocol header through CORS. Each event is an SSE `data:` frame followed by a blank line, and `[DONE]` terminates the stream. The browser will use the AI SDK transport for this request and the JSON API client for the other three endpoints. [AI SDK stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) · [AI SDK transport](https://ai-sdk.dev/docs/ai-sdk-ui/transport)
+The stream uses `Content-Type: text/event-stream` and `x-vercel-ai-ui-message-stream: v1`. FastAPI exposes the protocol header through CORS. Each event is an SSE `data:` frame followed by a blank line, and `[DONE]` terminates the stream. The browser uses the AI SDK transport for this request and the JSON API client for the other three endpoints. [AI SDK stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol) · [AI SDK transport](https://ai-sdk.dev/docs/ai-sdk-ui/transport)
 
 The service-role-only `commit_chat_turn` function locks the thread row, rechecks the owner, and appends consecutive user and assistant positions. Both rows and the updated thread timestamp commit together. The unique index on thread and user message ID prevents duplicate turns, and the assistant ID stays stable for a retry. If the client disconnects before saving starts, the backend skips the write. If the connection drops during commit, reload history or retry with the same user message ID to determine the result.
 
@@ -97,18 +95,19 @@ Revision `0002_commit_chat_turn` also backfills `public.users` and adds a signup
 
 Run these steps in order. Local checks passed for the code and SQL. The hosted checks below remain open.
 
-1. **Apply the migration.** From `backend/`, point settings at a test Supabase project, using its direct or session-mode Postgres connection for Alembic. Run `uv run alembic upgrade head` and confirm `uv run alembic current` reports `0002_commit_chat_turn`. Verify that a user created before the migration and a user created after it can both create a thread.
-2. **Check ownership with two users.** With user A's bearer token, create a thread and confirm it appears in A's list with empty history. With user B's token, confirm A's thread is absent from B's list and that both history and streaming return `403` for A's thread. Use a valid unused UUID to verify `404`. Check that the authenticated role cannot call the commit function directly.
-3. **Send a turn and read it back.** Use an unbuffered client such as `curl -N` with A's token and the sample body above. Confirm multiple deltas arrive before `finish` and `[DONE]`. Fetch history and confirm exactly two messages in user-then-assistant order, with the assistant ID matching the SSE `start` frame.
-4. **Check replay and concurrent writes.** Resend the same body and confirm it replays the same assistant ID without adding rows. Change the text while preserving the ID and expect `409`. Send two distinct user message IDs concurrently to one thread and confirm the database has four new rows at distinct, consecutive positions, with each pair kept together.
-5. **Verify the browser integration.** Once the frontend chat transport is connected, send a message and see the stub arrive incrementally. Refresh the page and confirm the same conversation loads from the history endpoint.
+- [ ] **Apply the migration.** From `backend/`, point settings at a test Supabase project, using its direct or session-mode Postgres connection for Alembic. Run `uv run alembic upgrade head` and confirm `uv run alembic current` reports `0002_commit_chat_turn`. Verify that a user created before the migration and a user created after it can both create a thread.
+- [ ] **Check ownership with two users.** With user A's bearer token, create a thread and confirm it appears in A's list with empty history. With user B's token, confirm A's thread is absent from B's list and that both history and streaming return `403` for A's thread. Use a valid unused UUID to verify `404`. Check that the authenticated role cannot call the commit function directly.
+- [ ] **Send a turn and read it back.** Use an unbuffered client such as `curl -N` with A's token and the sample body above. Confirm multiple deltas arrive before `finish` and `[DONE]`. Fetch history and confirm exactly two messages in user-then-assistant order, with the assistant ID matching the SSE `start` frame.
+- [ ] **Check replay and concurrent writes.** Resend the same body and confirm it replays the same assistant ID without adding rows. Change the text while preserving the ID and expect `409`. Send two distinct user message IDs concurrently to one thread and confirm the database has four new rows at distinct, consecutive positions, with each pair kept together.
+- [ ] **Verify the browser integration.** Point the frontend at the backend configured for the test project, then send a message and check that the stub arrives incrementally. Refresh the page and confirm the same conversation loads from the history endpoint.
 
 ## Local verification results
 
-- All seven offline route tests passed. They cover verified ownership, `401`, `403`, `404`, malformed input, SSE framing, saved history, replay, legacy row conversion, and the SSE error on write failure.
-- A direct check of the async stream confirmed that text frames precede the persistence call, the `finish` frame follows it, and a disconnect before persistence skips the write.
-- The generated Alembic upgrade and downgrade SQL ran on local PostgreSQL. The checks covered signup provisioning, caller visibility under RLS, function grants, ordered inserts, rollback, duplicate retries, and retained chat rows after downgrade.
-- Ruff and `git diff --check` passed for the Phase 3 work. The local database run used a single connection. Parallel writes and live Supabase/PostgREST behavior still need steps 2–4 above.
+- [x] All seven offline route tests passed. They cover verified ownership, `401`, `403`, `404`, malformed input, SSE framing, saved history, replay, legacy row conversion, and the SSE error on write failure.
+- [x] A direct check of the async stream confirmed that text frames precede the persistence call, the `finish` frame follows it, and a disconnect before persistence skips the write.
+- [x] The generated Alembic upgrade and downgrade SQL ran on local PostgreSQL. The checks covered signup provisioning, caller visibility under RLS, function grants, ordered inserts, rollback, duplicate retries, and retained chat rows after downgrade.
+- [x] Ruff and `git diff --check` passed for the Phase 3 work. The local database run used a single connection. Parallel writes and live Supabase/PostgREST behavior remain part of the hosted checklist.
+- [x] The local Chrome check used real FastAPI routes and isolated PostgreSQL behind a Supabase API substitute. It verified thread creation, incremental replies, retry, history reload, and second-user denial.
 
 ### Related documents
 
