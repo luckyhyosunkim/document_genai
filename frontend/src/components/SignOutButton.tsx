@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import type { User } from '@supabase/supabase-js'
 
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
 
-export function HomePage({ user }: { user: User }) {
+export function SignOutButton() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -23,10 +22,8 @@ export function HomePage({ user }: { user: User }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">You’re signed in</h1>
-      <p className="mt-2 break-all text-sm text-muted-foreground">{user.email}</p>
-      {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
-      <Button className="mt-6" variant="outline" onClick={signOut} disabled={pending}>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button variant="outline" onClick={signOut} disabled={pending}>
         {pending ? 'Signing out…' : 'Sign out'}
       </Button>
     </>
