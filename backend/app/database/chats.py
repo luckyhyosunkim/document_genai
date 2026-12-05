@@ -1,0 +1,155 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from uuid import UUID
+
+from fastapi import HTTPException
+from httpx import RequestError
+from postgrest import AsyncPostgrestClient
+from supabase import PostgrestAPIError
+
+from app.chat.schemas import TextPart, ThreadSummary, UIMessage
+from app.database.supabase import create_service_role_client, create_user_client
+
+THREAD_COLUMNS = "id,title,created_at,updated_at"
+MESSAGE_COLUMNS = "id,position,role,content,message_json"
+
+
+@asynccontextmanager
+async def _database(
+    access_token: str | None = None,
+) -> AsyncIterator[AsyncPostgrestClient]:
+    client = (
+        await create_service_role_client()
+        if access_token is None
+        else await create_user_client(access_token)
+    )
+    try:
+        async with client.auth, client.postgrest as db:
+            yield db
+    except (PostgrestAPIError, RequestError) as exc:
+        raise HTTPException(502, "Chat storage is unavailable") from exc
+
+
+def _message(row: dict) -> UIMessage:
+    if row["message_json"] is not None:
+        return UIMessage.model_validate(row["message_json"])
+    return UIMessage(
+        id=row["id"],
+        role=row["role"],
+        parts=[TextPart(type="text", text=row["content"])],
+    )
+
+
+async def list_threads(token: str, owner: UUID, limit: int) -> list[ThreadSummary]:
+    async with _database(token) as db:
+        response = await (
+            db.from_("chat_threads")
+            .select(THREAD_COLUMNS)
+            .eq("user_id", str(owner))
+            .order("updated_at", desc=True)
+            .order("id", desc=True)
+            .limit(limit)
+            .execute()
+        )
+    return [ThreadSummary.model_validate(row) for row in response.data]
+
+
+async def create_thread(token: str, owner: UUID, title: str | None) -> ThreadSummary:
+    async with _database(token) as db:
+        response = await (
+            db.from_("chat_threads")
+            .insert({"user_id": str(owner), "title": title})
+            .select(THREAD_COLUMNS)
+            .single()
+            .execute()
+        )
+    return ThreadSummary.model_validate(response.data)
+
+
+async def require_thread_owner(thread_id: UUID, owner: UUID) -> None:
+    async with _database() as db:
+        response = await (
+            db.from_("chat_threads")
+            .select("user_id")
+            .eq("id", str(thread_id))
+            .execute()
+        )
+    if not response.data:
+        raise HTTPException(404, "Thread not found")
+    if response.data[0]["user_id"] != str(owner):
+        raise HTTPException(403, "Thread access denied")
+
+
+async def read_history(token: str, thread_id: UUID) -> list[UIMessage]:
+    messages: list[UIMessage] = []
+    position = -1
+    async with _database(token) as db:
+        while True:
+            response = await (
+                db.from_("chat_messages")
+                .select(MESSAGE_COLUMNS)
+                .eq("thread_id", str(thread_id))
+                .gt("position", position)
+                .order("position")
+                .limit(200)
+                .execute()
+            )
+            if not response.data:
+                break
+            messages.extend(_message(row) for row in response.data)
+            position = response.data[-1]["position"]
+
+        visible = await (
+            db.from_("chat_threads").select("id").eq("id", str(thread_id)).execute()
+        )
+        if not visible.data:
+            raise HTTPException(404, "Thread not found")
+    return messages
+
+
+async def find_saved_reply(
+    token: str, thread_id: UUID, user: UIMessage
+) -> UIMessage | None:
+    async with _database(token) as db:
+        response = await (
+            db.from_("chat_messages")
+            .select(MESSAGE_COLUMNS)
+            .eq("thread_id", str(thread_id))
+            .eq("role", "user")
+            .eq("message_json->>id", user.id)
+            .execute()
+        )
+        if not response.data:
+            return None
+        row = response.data[0]
+        if _message(row) != user:
+            raise HTTPException(409, "Message ID already used for different content")
+        reply = await (
+            db.from_("chat_messages")
+            .select(MESSAGE_COLUMNS)
+            .eq("thread_id", str(thread_id))
+            .eq("position", row["position"] + 1)
+            .eq("role", "assistant")
+            .execute()
+        )
+        if not reply.data:
+            raise HTTPException(502, "Saved reply is unavailable")
+        return _message(reply.data[0])
+
+
+async def save_turn(
+    thread_id: UUID, owner: UUID, user: UIMessage, reply: UIMessage
+) -> UIMessage:
+    async with _database() as db:
+        response = await db.rpc(
+            "commit_chat_turn",
+            {
+                "p_thread_id": str(thread_id),
+                "p_owner_id": str(owner),
+                "p_user_message": user.model_dump(),
+                "p_assistant_message": reply.model_dump(),
+                "p_user_content": user.content,
+                "p_assistant_content": reply.content,
+            },
+        ).execute()
+    return UIMessage.model_validate(response.data)
