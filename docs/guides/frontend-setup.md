@@ -13,6 +13,8 @@ pnpm add -D tailwindcss @tailwindcss/vite
 pnpm dlx shadcn@latest init
 ```
 
+Tip : shadcn template [link](https://ui.shadcn.com/create)
+
 ## Run
 
 ```bash
