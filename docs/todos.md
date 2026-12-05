@@ -44,13 +44,13 @@ Goal: a running FastAPI service with a migrated Supabase schema.
   - [x] `chat_threads`
   - [x] `chat_messages`
   - [x] `message_citations`
-- [ ] Alembic init + first migration:
-  - [ ] `create extension if not exists vector`
-  - [ ] `vector(1536)` embedding column
-  - [ ] generated `tsvector` column on chunks
-  - [ ] HNSW index (vector) + GIN index (full-text)
-  - [ ] RLS policies (users see only their own chats)
-- [ ] `uv run alembic upgrade head` against Supabase direct connection
+- [x] Alembic init + first migration:
+  - [x] `create extension if not exists vector`
+  - [x] `vector(1536)` embedding column
+  - [x] generated `tsvector` column on chunks
+  - [x] HNSW index (vector) + GIN index (full-text)
+  - [x] RLS policies (users see only their own chats)
+- [x] `uv run alembic upgrade head` against Supabase direct connection
 - [ ] `app/database/supabase.py` — user-scoped and service-role clients
 - [ ] Verify: `uv run uvicorn app.main:app --reload` → health check returns 200
 

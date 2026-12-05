@@ -1,0 +1,8 @@
+Run Alembic from backend/ using the direct or session-mode Supabase DATABASE_URL
+in app.config.settings.
+
+    uv run alembic upgrade head --sql
+    uv run alembic upgrade head
+
+The initial revision expects a Supabase database with auth.users, auth.uid(),
+and the anon, authenticated, and service_role roles.
