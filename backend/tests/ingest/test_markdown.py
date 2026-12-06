@@ -1,10 +1,12 @@
 import json
-from itertools import pairwise
 
 import pytest
+from docling.datamodel.base_models import InputFormat
+from docling.document_converter import DocumentConverter
 from tiktoken import Encoding
 
-from ingest.markdown import filing_passages, read_corpus
+from ingest.chunking import filing_passages, hierarchical_chunk_count, parse_markdown
+from ingest.markdown import read_corpus
 
 
 def test_read_corpus_preserves_filing_metadata_and_markdown(tmp_path):
@@ -38,26 +40,76 @@ def test_read_corpus_preserves_filing_metadata_and_markdown(tmp_path):
         read_corpus(tmp_path)
 
 
-def test_filing_passages_keep_sections_and_unicode_offsets():
-    encoding = Encoding(
+@pytest.fixture(scope="module")
+def encoding():
+    return Encoding(
         "test_bytes",
         pat_str=r"(?s:.)",
         mergeable_ranks={bytes([byte]): byte for byte in range(256)},
         special_tokens={},
     )
-    first_section = "ITEM 1.BUSINESS\n\n" + "📚 café " * 120
-    second_section = "\nItem 1A. Risk Factors\n\nSupply risks."
-    markdown = first_section + second_section
 
-    passages = list(filing_passages(markdown, encoding))
+
+@pytest.fixture(scope="module")
+def converter():
+    return DocumentConverter(allowed_formats=[InputFormat.MD])
+
+
+def test_filing_passages_keep_sections_and_verified_offsets(converter, encoding):
+    markdown = (
+        "PART I\n\nITEM 1.BUSINESS\n\n"
+        + "📚 café " * 120
+        + "\n\nItem 1A. Risk Factors\n\nSupply risks."
+    )
+    doc = parse_markdown(converter, markdown, "test.md")
+    passages = filing_passages(doc, markdown, encoding)
     business = passages[:-1]
     assert len(business) > 1
-    assert {passage.section for passage in business} == {"ITEM 1.BUSINESS"}
-    assert business[0].start == 0
-    assert business[-1].end == len(first_section) + 1
-    assert all(left.end > right.start for left, right in pairwise(business))
-    assert passages[-1].section == "Item 1A. Risk Factors"
-    assert passages[-1].end == len(markdown)
+    assert {passage.headings for passage in business} == {("PART I", "ITEM 1.BUSINESS")}
+    assert passages[-1].headings == ("PART I", "Item 1A. Risk Factors")
+    assert passages[-1].start_char == markdown.index("Supply risks.")
+    assert passages[-1].end_char == len(markdown)
     for passage in passages:
-        assert passage.content == markdown[passage.start : passage.end]
-        assert passage.token_count == len(encoding.encode_ordinary(passage.content))
+        if passage.start_char is not None:
+            assert passage.content == markdown[passage.start_char : passage.end_char]
+        assert passage.token_count == len(
+            encoding.encode_ordinary(passage.embedding_text)
+        )
+        assert passage.token_count <= 700
+        assert passage.pages == ()
+
+
+def test_hybrid_repeats_periods_and_preserves_financial_table_rows(converter, encoding):
+    rows = [f"| Product {i:02} | {i + 100:,} | ({i + 50:,} | ) |" for i in range(30)]
+    markdown = "\n".join(
+        [
+            "## Revenue",
+            "",
+            "The following table shows revenue in millions:",
+            "",
+            "| | | | |",
+            "| --- | --- | --- | --- |",
+            "| | 2025 | 2024 | 2024 |",
+            *rows,
+        ]
+    )
+    doc = parse_markdown(converter, markdown, "table.md")
+    assert len(doc.tables) == 1
+    assert hierarchical_chunk_count(doc) >= 1
+    passages = filing_passages(doc, markdown, encoding, max_tokens=350)
+    table_passages = [
+        passage for passage in passages if "| Product " in passage.content
+    ]
+    assert len(table_passages) > 1
+    assert all(
+        "| 2025 | 2024 | 2024 |" in passage.content for passage in table_passages
+    )
+    assert all(passage.token_count <= 350 for passage in passages)
+    assert any(
+        "revenue in millions" in passage.embedding_text for passage in table_passages
+    )
+    for row in rows:
+        assert (
+            sum(passage.content.splitlines().count(row) for passage in table_passages)
+            == 1
+        )

@@ -24,19 +24,39 @@ Alternative: `uv run python app/main.py`
 
 ## Day-to-day
 
-| Task                   | Command                       |
-| ---------------------- | ----------------------------- |
-| Install / update deps  | `uv sync`                     |
-| Add a dependency       | `uv add <package>`            |
-| Lint                   | `uv run ruff check .`         |
-| Tests                  | `uv run pytest`               |
-| DB migrations          | `uv run alembic upgrade head` |
-| Import SEC filings     | `uv run python -m ingest`    |
+| Task                  | Command                             |
+| --------------------- | ----------------------------------- |
+| Install / update deps | `uv sync`                           |
+| Add a dependency      | `uv add <package>`                  |
+| Lint                  | `uv run ruff check .`               |
+| Tests                 | `uv run pytest`                     |
+| DB migrations         | `uv run alembic upgrade head`       |
+| Preview SEC ingestion | `uv run python -m ingest --dry-run` |
 
-Ingestion reads `../data/markdown/manifest.json` and its Markdown files. It stores
-the full filings in Postgres, then creates embedded search chunks using the
-backend's configured OpenAI model. Rerunning the command skips existing chunks
-and resumes with the remaining filings.
+### SEC filing ingestion
+
+Run these commands from `backend/`. The importer reads `../data/markdown/manifest.json`
+and uses Docling's hybrid chunker with a 700-token cap on the text sent for embedding.
+Preview mode reports the chunk count, input tokens, and estimated embedding cost
+without calling the OpenAI API or connecting to Supabase.
+
+```bash
+uv run python -m ingest --dry-run
+uv run python -m ingest --dry-run --accession 0000320193-25-000079 --chunk-index 59
+```
+
+The second command previews the Apple 2025 revenue-by-category table. After
+reviewing that chunk, use the smoke test to insert and verify one embedding in
+the configured Supabase database.
+
+```bash
+uv run python -m ingest --smoke-test --accession 0000320193-25-000079 --chunk-index 59 --search-term iPhone
+```
+
+Once the smoke test passes, use `uv run python -m ingest --write` to import the
+remaining chunks. The importer resumes by chunk index and checks that existing
+rows match the current chunk plan. An incompatible chunk set stops the import
+before embeddings are requested. It requires a separate reindex.
 
 Env vars are read from `.env` via `app.config.settings` — do not call `os.getenv` in app code.
 

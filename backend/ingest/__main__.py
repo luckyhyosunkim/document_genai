@@ -1,158 +1,155 @@
 from argparse import ArgumentParser
-from itertools import batched
 from pathlib import Path
-from uuid import UUID
 
 import tiktoken
+from docling.datamodel.base_models import InputFormat
+from docling.document_converter import DocumentConverter
 from openai import OpenAI
-from sqlalchemy import Connection, Engine, create_engine, make_url, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import create_engine, make_url
 
 from app.config import settings
-from app.database.models import DocumentChunk, SourceDocument
-from ingest.markdown import Filing, Passage, filing_passages, read_corpus
+from ingest.chunking import filing_passages, hierarchical_chunk_count, parse_markdown
+from ingest.markdown import read_corpus
+from ingest.storage import CHUNKS, ingest_filings, prepare_filing
 
-DOCUMENTS = SourceDocument.__table__
-CHUNKS = DocumentChunk.__table__
 CORPUS_DIR = Path(__file__).resolve().parents[2] / "data" / "markdown"
-EMBEDDING_BATCH_SIZE = 128
-
-
-def store_documents(engine: Engine, filings: list[Filing]) -> list[UUID]:
-    ids = []
-    inserted = 0
-    with engine.begin() as connection:
-        for filing in filings:
-            values = filing.metadata.model_dump(exclude={"local_path"})
-            values["markdown"] = filing.markdown
-            statement = (
-                insert(DOCUMENTS)
-                .values(values)
-                .on_conflict_do_nothing(index_elements=[DOCUMENTS.c.accession_number])
-                .returning(DOCUMENTS.c.id)
-            )
-            document_id = connection.execute(statement).scalar_one_or_none()
-            if document_id is None:
-                accession = filing.metadata.accession_number
-                existing = (
-                    connection.execute(
-                        select(DOCUMENTS).where(
-                            DOCUMENTS.c.accession_number == accession
-                        )
-                    )
-                    .mappings()
-                    .one()
-                )
-                if any(existing[key] != value for key, value in values.items()):
-                    raise ValueError(
-                        f"Stored filing differs from local filing: {accession}"
-                    )
-                document_id = existing["id"]
-            else:
-                inserted += 1
-            ids.append(document_id)
-
-    print(
-        f"Source documents: {inserted} inserted, {len(ids) - inserted} already present",
-        flush=True,
-    )
-    return ids
-
-
-def has_chunks(connection: Connection, document_id: UUID) -> bool:
-    return connection.scalar(
-        select(select(CHUNKS.c.id).where(CHUNKS.c.document_id == document_id).exists())
-    )
-
-
-def embed_batch(client: OpenAI, passages: tuple[Passage, ...]) -> list[list[float]]:
-    response = client.embeddings.create(
-        model=settings.openai_embedding_model,
-        dimensions=settings.openai_embedding_dimensions,
-        input=[passage.content for passage in passages],
-    )
-    embeddings = sorted(response.data, key=lambda item: item.index)
-    if [item.index for item in embeddings] != list(range(len(passages))) or any(
-        len(item.embedding) != settings.openai_embedding_dimensions
-        for item in embeddings
-    ):
-        raise ValueError("OpenAI returned an unexpected set of embeddings")
-    return [item.embedding for item in embeddings]
-
-
-def store_chunks(
-    engine: Engine, filings: list[Filing], document_ids: list[UUID]
-) -> None:
-    if settings.openai_embedding_dimensions != CHUNKS.c.embedding.type.dim:
-        raise ValueError(
-            "OpenAI embedding dimensions must match the document_chunks table"
-        )
-
-    encoding = tiktoken.encoding_for_model(settings.openai_embedding_model)
-    with OpenAI(api_key=settings.openai_api_key, timeout=60) as client:
-        for filing, document_id in zip(filings, document_ids, strict=True):
-            metadata = filing.metadata
-            accession = metadata.accession_number
-            with engine.connect() as connection:
-                if has_chunks(connection, document_id):
-                    print(f"{accession}: chunks already present", flush=True)
-                    continue
-
-            rows = []
-            for batch in batched(
-                filing_passages(filing.markdown, encoding), EMBEDDING_BATCH_SIZE
-            ):
-                for passage, embedding in zip(
-                    batch, embed_batch(client, batch), strict=True
-                ):
-                    rows.append(
-                        {
-                            "document_id": document_id,
-                            "chunk_index": len(rows),
-                            "content": passage.content,
-                            "token_count": passage.token_count,
-                            "embedding": embedding,
-                            "metadata": {
-                                "ticker": metadata.ticker,
-                                "form": metadata.form,
-                                "filing_date": metadata.filing_date.isoformat(),
-                                "year": (
-                                    metadata.report_date or metadata.filing_date
-                                ).year,
-                                "accession_number": accession,
-                                "section": passage.section,
-                                "start_char": passage.start,
-                                "end_char": passage.end,
-                            },
-                        }
-                    )
-
-            with engine.begin() as connection:
-                # Concurrent ingesters can finish an embedding batch in either order.
-                connection.execute(
-                    select(DOCUMENTS.c.id)
-                    .where(DOCUMENTS.c.id == document_id)
-                    .with_for_update()
-                ).scalar_one()
-                if has_chunks(connection, document_id):
-                    print(f"{accession}: chunks already present", flush=True)
-                    continue
-                connection.execute(CHUNKS.insert(), rows)
-            print(f"{accession}: {len(rows)} searchable chunks inserted", flush=True)
+SMALL_EMBEDDING_PRICE_PER_MILLION = 0.02
 
 
 def main() -> None:
     parser = ArgumentParser(
-        description="Import Docling Markdown filings into Supabase Postgres."
+        description="Preview or import Docling Markdown filings into Supabase."
     )
     parser.add_argument("corpus", type=Path, nargs="?", default=CORPUS_DIR)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dry-run", action="store_true", help="Preview locally only (default)."
+    )
+    mode.add_argument(
+        "--smoke-test", action="store_true", help="Embed and verify one selected chunk."
+    )
+    mode.add_argument(
+        "--write",
+        action="store_true",
+        help="Embed and insert all missing chunks in the selection.",
+    )
+    parser.add_argument("--accession", help="Select a filing by accession number.")
+    parser.add_argument(
+        "--chunk-index",
+        type=int,
+        help="Preview or smoke-test one zero-based chunk index.",
+    )
+    parser.add_argument(
+        "--search-term",
+        help="Text that must match the smoke-test chunk in Postgres full-text search.",
+    )
     args = parser.parse_args()
+    if args.chunk_index is not None and (
+        not args.accession or args.chunk_index < 0 or args.write
+    ):
+        parser.error(
+            "--chunk-index requires --accession and preview or smoke-test mode"
+        )
+    if args.smoke_test and (
+        args.chunk_index is None or not args.search_term or not args.search_term.strip()
+    ):
+        parser.error(
+            "--smoke-test requires --accession, --chunk-index, and --search-term"
+        )
+    if args.search_term is not None and not args.smoke_test:
+        parser.error("--search-term is only used with --smoke-test")
 
+    model = settings.openai_embedding_model
+    dimensions = settings.openai_embedding_dimensions
+    if dimensions != CHUNKS.c.embedding.type.dim:
+        parser.error("OpenAI embedding dimensions must match document_chunks.embedding")
     filings = read_corpus(args.corpus)
+    if args.accession:
+        filings = [
+            filing
+            for filing in filings
+            if filing.metadata.accession_number == args.accession
+        ]
+        if not filings:
+            parser.error(f"No filing in the manifest has accession {args.accession}")
+
+    encoding = tiktoken.encoding_for_model(model)
+    converter = DocumentConverter(allowed_formats=[InputFormat.MD])
+    prepared = []
+    chunk_total = token_total = 0
+    for filing in filings:
+        accession = filing.metadata.accession_number
+        doc = parse_markdown(converter, filing.markdown, filing.metadata.local_path)
+        passages = filing_passages(doc, filing.markdown, encoding)
+        if args.chunk_index is not None and args.chunk_index >= len(passages):
+            parser.error(
+                f"{accession} has {len(passages)} chunks; index {args.chunk_index} is out of range"
+            )
+        selected = (
+            passages if args.chunk_index is None else [passages[args.chunk_index]]
+        )
+        tokens = sum(passage.token_count for passage in selected)
+        chunk_total += len(selected)
+        token_total += tokens
+        print(
+            f"{accession}: {len(passages)} hybrid chunks, {tokens:,} selected embedding tokens",
+            flush=True,
+        )
+        if args.write or args.smoke_test:
+            prepared.append(prepare_filing(filing, passages, model))
+        elif args.accession:
+            print(
+                f"Hierarchical preview: {hierarchical_chunk_count(doc)} chunks, {len(doc.tables)} parsed tables"
+            )
+            if args.chunk_index is None:
+                for index, passage in enumerate(passages):
+                    first_line = next(
+                        (
+                            line
+                            for line in passage.content.splitlines()
+                            if any(c.isalnum() for c in line)
+                        ),
+                        "",
+                    )
+                    print(
+                        f"  {index:>4} · {passage.token_count:>3} tokens · {first_line[:140]}"
+                    )
+            else:
+                passage = selected[0]
+                print(
+                    f"Chunk {args.chunk_index} embedding input ({passage.token_count} tokens)\n\n{passage.embedding_text}\n"
+                )
+
+    print(
+        f"{len(filings)} filings · {chunk_total:,} selected chunks · {token_total:,} embedding tokens"
+    )
+    if model == "text-embedding-3-small":
+        estimated_cost = token_total * SMALL_EMBEDDING_PRICE_PER_MILLION / 1_000_000
+        print(
+            f"Estimated maximum at $0.02 per million input tokens: ${estimated_cost:.6f}"
+        )
+    if not (args.smoke_test or args.write):
+        return
+
     url = make_url(settings.database_url).set(drivername="postgresql+psycopg")
     engine = create_engine(url, hide_parameters=True)
-    document_ids = store_documents(engine, filings)
-    store_chunks(engine, filings, document_ids)
+    try:
+        with OpenAI(
+            api_key=settings.openai_api_key,
+            timeout=60,
+            max_retries=0 if args.smoke_test else 2,
+        ) as client:
+            ingest_filings(
+                engine,
+                client,
+                model,
+                dimensions,
+                prepared,
+                args.chunk_index,
+                args.search_term,
+            )
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":
