@@ -27,11 +27,16 @@ Alternative: `uv run python app/main.py`
 | Task                   | Command                       |
 | ---------------------- | ----------------------------- |
 | Install / update deps  | `uv sync`                     |
-| Install ingestion deps | `uv sync --extra ingest`      |
 | Add a dependency       | `uv add <package>`            |
 | Lint                   | `uv run ruff check .`         |
 | Tests                  | `uv run pytest`               |
 | DB migrations          | `uv run alembic upgrade head` |
+| Import SEC filings     | `uv run python -m ingest`    |
+
+Ingestion reads `../data/markdown/manifest.json` and its Markdown files. It stores
+the full filings in Postgres, then creates embedded search chunks using the
+backend's configured OpenAI model. Rerunning the command skips existing chunks
+and resumes with the remaining filings.
 
 Env vars are read from `.env` via `app.config.settings` — do not call `os.getenv` in app code.
 
