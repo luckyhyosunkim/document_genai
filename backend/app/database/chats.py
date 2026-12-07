@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -40,17 +41,27 @@ def _message(row: dict) -> UIMessage:
     )
 
 
-async def list_threads(token: str, owner: UUID, limit: int) -> list[ThreadSummary]:
+async def list_threads(
+    token: str,
+    owner: UUID,
+    limit: int,
+    before_updated_at: datetime | None,
+    before_id: UUID | None,
+) -> list[ThreadSummary]:
     async with _database(token) as db:
-        response = await (
+        query = (
             db.from_("chat_threads")
             .select(THREAD_COLUMNS)
             .eq("user_id", str(owner))
             .order("updated_at", desc=True)
             .order("id", desc=True)
-            .limit(limit)
-            .execute()
         )
+        if before_updated_at is not None and before_id is not None:
+            timestamp = before_updated_at.isoformat()
+            query = query.or_(
+                f"updated_at.lt.{timestamp},and(updated_at.eq.{timestamp},id.lt.{before_id})"
+            )
+        response = await query.limit(limit).execute()
     return [ThreadSummary.model_validate(row) for row in response.data]
 
 

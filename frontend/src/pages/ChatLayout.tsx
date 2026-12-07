@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 
 import { ChatSidebar } from '@/components/chat/ChatSidebar'
-import { SignOutButton } from '@/components/SignOutButton'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { chatApi, type ChatThread } from '@/lib/chat-api'
 
 export interface ChatLayoutContext {
@@ -10,9 +10,14 @@ export interface ChatLayoutContext {
   refresh: () => void
 }
 
+const PAGE_SIZE = 25
+
 export function ChatLayout({ email }: { email?: string }) {
   const navigate = useNavigate()
   const [threads, setThreads] = useState<ChatThread[]>([])
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('chat-sidebar-open') !== 'false')
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState<unknown>(null)
   const [createError, setCreateError] = useState<unknown>(null)
@@ -22,10 +27,11 @@ export function ChatLayout({ email }: { email?: string }) {
 
   const refresh = useCallback(() => {
     const id = ++requestId.current
-    void chatApi.list().then(
+    void chatApi.list(PAGE_SIZE).then(
       (result) => {
         if (!active.current || id !== requestId.current) return
-        setThreads(result)
+        setThreads((previous) => [...result, ...previous.filter(({ id: threadId }) => !result.some(({ id: loadedId }) => loadedId === threadId))])
+        setHasMore(result.length === PAGE_SIZE)
         setListError(null)
         setLoading(false)
       },
@@ -40,9 +46,7 @@ export function ChatLayout({ email }: { email?: string }) {
   useEffect(() => {
     active.current = true
     refresh()
-    return () => {
-      active.current = false
-    }
+    return () => { active.current = false }
   }, [refresh])
 
   async function create() {
@@ -52,7 +56,7 @@ export function ChatLayout({ email }: { email?: string }) {
     try {
       const thread = await chatApi.create()
       if (!active.current) return
-      setThreads((previous) => [thread, ...previous.filter(({ id }) => id !== thread.id)].slice(0, 25))
+      setThreads((previous) => [thread, ...previous.filter(({ id }) => id !== thread.id)])
       refresh()
       void navigate(`/chat/${thread.id}`)
     } catch (error) {
@@ -62,16 +66,51 @@ export function ChatLayout({ email }: { email?: string }) {
     }
   }
 
+  async function loadMore() {
+    if (loadingMore || !hasMore) return
+    setLoadingMore(true)
+    setListError(null)
+    try {
+      const result = await chatApi.list(PAGE_SIZE, threads.at(-1))
+      if (!active.current) return
+      setThreads((previous) => [...previous, ...result.filter(({ id }) => !previous.some((item) => item.id === id))])
+      setHasMore(result.length === PAGE_SIZE)
+    } catch (error) {
+      if (active.current) setListError(error)
+    } finally {
+      if (active.current) setLoadingMore(false)
+    }
+  }
+
   return (
-    <div className="grid min-h-svh grid-rows-[auto_1fr] md:h-svh md:grid-cols-[15.5rem_minmax(0,1fr)] md:grid-rows-1">
-      <ChatSidebar {...{ threads, loading, listError, createError, creating, refresh, create }} />
-      <main className="flex min-h-[55svh] min-w-0 flex-col md:min-h-0">
-        <header className="flex min-h-14 items-center justify-end gap-3 border-b px-4 md:px-6">
-          {email && <span className="min-w-0 truncate text-sm text-muted-foreground">{email}</span>}
-          <SignOutButton />
+    <SidebarProvider open={sidebarOpen} onOpenChange={(open) => {
+      setSidebarOpen(open)
+      localStorage.setItem('chat-sidebar-open', String(open))
+    }}>
+      <ChatSidebar
+        threads={threads}
+        loading={loading}
+        hasMore={hasMore}
+        listError={listError}
+        createError={createError}
+        creating={creating}
+        email={email}
+        refresh={refresh}
+        create={create}
+        loadingMore={loadingMore}
+        loadMore={() => void loadMore()}
+      />
+      <SidebarInset className="min-h-svh overflow-hidden md:h-svh md:min-h-0">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background/90 px-3 backdrop-blur md:px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger aria-label="Toggle conversation sidebar" />
+            <span className="truncate text-sm font-medium text-muted-foreground">SEC filing research</span>
+          </div>
         </header>
-        <Outlet context={{ threads, refresh } satisfies ChatLayoutContext} />
-      </main>
-    </div>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Outlet context={{ threads, refresh } satisfies ChatLayoutContext} />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }

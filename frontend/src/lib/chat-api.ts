@@ -9,7 +9,14 @@ export interface ChatThread {
 }
 
 export const chatApi = {
-  list: () => api.get<ChatThread[]>('/chat/threads'),
+  list: (limit = 25, before?: ChatThread) => {
+    const query = new URLSearchParams({ limit: String(limit) })
+    if (before) {
+      query.set('before_updated_at', before.updatedAt)
+      query.set('before_id', before.id)
+    }
+    return api.get<ChatThread[]>(`/chat/threads?${query}`)
+  },
   create: () => api.post<ChatThread>('/chat/threads', {}),
   history: (threadId: string) => api.get<{ messages: ChatMessage[] }>(
     `/chat/threads/${encodeURIComponent(threadId)}/messages`,

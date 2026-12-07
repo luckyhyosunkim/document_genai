@@ -160,7 +160,7 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
           />
         </div>
       )}
-      <ChatComposer draft={draft} busy={busy} blocked={unconfirmed !== null} status={streamStatus} setDraft={setDraft} submit={submit} />
+      <ChatComposer draft={draft} busy={busy} blocked={unconfirmed !== null} status={streamStatus} setDraft={setDraft} submit={submit} stop={() => void stop()} />
     </>
   )
 }

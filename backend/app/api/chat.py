@@ -1,7 +1,8 @@
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Security
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Security
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from supabase_auth.types import User
@@ -21,8 +22,14 @@ async def list_threads(
     user: CurrentUser,
     credentials: Credentials,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    before_updated_at: Annotated[datetime | None, Query()] = None,
+    before_id: Annotated[UUID | None, Query()] = None,
 ) -> list[ThreadSummary]:
-    return await chats.list_threads(credentials.credentials, UUID(user.id), limit)
+    if (before_updated_at is None) != (before_id is None):
+        raise HTTPException(422, "Both thread cursor fields are required")
+    return await chats.list_threads(
+        credentials.credentials, UUID(user.id), limit, before_updated_at, before_id
+    )
 
 
 @router.post("/threads", status_code=201)

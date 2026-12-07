@@ -1,15 +1,16 @@
 import type { FormEvent } from 'react'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Square } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
-export function ChatComposer({ draft, busy, blocked, status, setDraft, submit }: {
+export function ChatComposer({ draft, busy, blocked, status, setDraft, submit, stop }: {
   draft: string
   busy: boolean
   blocked: boolean
   status: string
   setDraft: (draft: string) => void
   submit: () => void
+  stop: () => void
 }) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -31,11 +32,12 @@ export function ChatComposer({ draft, busy, blocked, status, setDraft, submit }:
           disabled={busy || blocked}
           required
         />
-        <Button type="submit" disabled={busy || blocked || !draft.trim()}>
-          <ArrowUp aria-hidden /> Send
+        <Button type={busy ? 'button' : 'submit'} onClick={busy ? stop : undefined} disabled={blocked || (!busy && !draft.trim())} aria-label={busy ? 'Stop generating' : 'Send message'}>
+          {busy ? <Square aria-hidden className="size-3 fill-current" /> : <ArrowUp aria-hidden />}
+          <span className="hidden sm:inline">{busy ? 'Stop' : 'Send'}</span>
         </Button>
       </div>
-      <p role="status" className="min-h-5 text-xs text-muted-foreground">{status}</p>
+      <p role="status" aria-live="polite" className="min-h-5 text-xs text-muted-foreground">{status}</p>
     </form>
   )
 }
