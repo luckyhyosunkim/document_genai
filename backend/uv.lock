@@ -888,9 +888,13 @@ dependencies = [
     { name = "uvicorn" },
 ]
 
+[package.optional-dependencies]
+ingest = [
+    { name = "docling" },
+]
+
 [package.dev-dependencies]
 dev = [
-    { name = "docling" },
     { name = "ipykernel" },
     { name = "pytest" },
     { name = "ruff" },
@@ -900,6 +904,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
+    { name = "docling", marker = "extra == 'ingest'", specifier = "==2.154.0" },
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "openai", specifier = "==3.60.0" },
@@ -913,10 +918,10 @@ requires-dist = [
     { name = "supabase", specifier = "==2.34.1" },
     { name = "uvicorn", specifier = "==0.54.0" },
 ]
+provides-extras = ["ingest"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "docling", specifier = "==2.154.0" },
     { name = "ipykernel", specifier = "==7.4.0" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "ruff", specifier = "==0.17.6" },

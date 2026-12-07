@@ -99,8 +99,8 @@ uv run --locked alembic current --check-heads
 After the migration check passes, preview the import and review the estimate before writing.
 
 ```bash
-uv run --locked python -m ingest --dry-run
-uv run --locked python -m ingest --write
+uv run --locked --extra ingest python -m ingest --dry-run
+uv run --locked --extra ingest python -m ingest --write
 ```
 
 On a later corpus update, rerun the importer against the same database and embedding model.

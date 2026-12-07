@@ -29,9 +29,9 @@ Alternative: `uv run python app/main.py`
 | Install / update deps | `uv sync`                           |
 | Add a dependency      | `uv add <package>`                  |
 | Lint                  | `uv run ruff check .`               |
-| Tests                 | `uv run pytest`                     |
+| Tests                 | `uv run --extra ingest pytest`      |
 | DB migrations         | `uv run alembic upgrade head`       |
-| Preview SEC ingestion | `uv run python -m ingest --dry-run` |
+| Preview SEC ingestion | `uv run --extra ingest python -m ingest --dry-run` |
 
 ### SEC filing ingestion
 
@@ -41,8 +41,8 @@ Preview mode reports the chunk count, input tokens, and estimated embedding cost
 without calling the OpenAI API or connecting to Supabase.
 
 ```bash
-uv run python -m ingest --dry-run
-uv run python -m ingest --dry-run --accession 0000320193-25-000079 --chunk-index 59
+uv run --extra ingest python -m ingest --dry-run
+uv run --extra ingest python -m ingest --dry-run --accession 0000320193-25-000079 --chunk-index 59
 ```
 
 The second command previews the Apple 2025 revenue-by-category table. After
@@ -50,10 +50,10 @@ reviewing that chunk, use the smoke test to insert and verify one embedding in
 the configured Supabase database.
 
 ```bash
-uv run python -m ingest --smoke-test --accession 0000320193-25-000079 --chunk-index 59 --search-term iPhone
+uv run --extra ingest python -m ingest --smoke-test --accession 0000320193-25-000079 --chunk-index 59 --search-term iPhone
 ```
 
-Once the smoke test passes, use `uv run python -m ingest --write` to import the
+Once the smoke test passes, use `uv run --extra ingest python -m ingest --write` to import the
 remaining chunks. The importer resumes by chunk index and checks that existing
 rows match the current chunk plan. An incompatible chunk set stops the import
 before embeddings are requested. It requires a separate reindex.
@@ -79,4 +79,4 @@ Apply the Alembic migrations to the target database before using the grounded ch
 
 Chat shows live progress while the agent reads the conversation, searches filings, reviews evidence, prepares the answer, and verifies citations. The backend saves the reply before sending answer text. The stream and saved history carry matching `data-citation` parts, and clicking a numbered reference opens the exact excerpt and its filing link. `data-turn-status` and `data-turn-error` are transient stream events and stay out of chat history.
 
-Run `uv run pytest` for local checks. Run `uv run pytest -m integration -s tests/chat/test_grounded_corpus.py` to send six acceptance questions to the configured OpenAI model and read evidence from the existing Supabase corpus. That suite exercises the agent without saving chat turns.
+Run `uv run --extra ingest pytest` for local checks. Run `uv run pytest -m integration -s tests/chat/test_grounded_corpus.py` to send six acceptance questions to the configured OpenAI model and read evidence from the existing Supabase corpus. That suite exercises the agent without saving chat turns.
