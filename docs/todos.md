@@ -122,13 +122,16 @@ Goal: SEC filings in the corpus are parsed, chunked, embedded, and stored in Sup
 
 Goal: a user question returns ranked, relevant source passages.
 
-- [ ] `retrieval/queries.py` — pgvector semantic search over `document_chunks`
-- [ ] `retrieval/queries.py` — Postgres full-text search over `search_vector`
-- [ ] `retrieval/fusion.py` — Reciprocal Rank Fusion in Python
-- [ ] `retrieval/retriever.py` — query → fused ranked passages + neighbor chunks
-- [ ] Unit tests: fusion ranking, query assembly (mock DB)
-- [ ] Integration test (optional, `@pytest.mark.integration`): real query against ingested corpus
-- [ ] Verify: test queries from [client-brief](client-brief.md) return relevant chunks (manual or scripted)
+- [x] `retrieval/queries.py` — pgvector semantic search over `document_chunks`
+- [x] `retrieval/queries.py` — Postgres full-text search over `search_vector`
+- [x] `retrieval/fusion.py` — Reciprocal Rank Fusion in Python
+- [x] `retrieval/retriever.py` — query → fused ranked passages + neighbor chunks
+- [x] Typed PydanticAI retrieval tools and a read-only CLI for inspecting ranks
+- [x] Unit tests for fusion, SQL assembly, passage loading, and tool calls
+- [x] Opt-in integration test against the ingested Supabase corpus
+- [x] Verify representative [client brief](client-brief.md) searches on Apple revenue mix, Alphabet cloud revenue, and NVIDIA supply constraints
+
+The live check found the expected evidence in the first fused result or its immediate neighbors for all six supported searches. The Amazon-filtered search returned zero results because the sample contains Tesla in its place. Apple's hosted revenue table spans consecutive chunks, so the verification checks both the selected passage and its neighbors. [Replay the checks](../backend/README.md#sec-filing-retrieval)
 
 ---
 
@@ -138,7 +141,7 @@ Goal: grounded answers with enforced citations — the core product contract.
 
 - [ ] `assistant/instructions.md` — product contract (cite everything, refuse to invent, no stock picks)
 - [ ] PydanticAI agent with typed deps (`DocumentAgentDeps`) and output (`GroundedAnswer`)
-- [ ] Agent tools: `search_filings`, `read_chunk`, `read_surrounding_chunks`
+- [ ] Register the Phase 5 retrieval tools with the grounded agent
 - [ ] `chat/orchestrator.py` — one turn: retrieve → agent → validate → stream → persist
 - [ ] `grounding/validator.py` — every citation maps to a retrieved passage; fail closed on violation
 - [ ] `chat/streaming.py` — AI SDK-compatible stream (text deltas + citation metadata parts)

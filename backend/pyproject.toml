@@ -25,6 +25,10 @@ dependencies = [
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
 
+[tool.pytest.ini_options]
+addopts = "-m 'not integration'"
+markers = ["integration: uses the configured Supabase corpus and OpenAI embeddings"]
+
 [tool.uv]
 add-bounds = "exact"
 exclude-newer = "7 days"

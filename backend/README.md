@@ -61,3 +61,14 @@ before embeddings are requested. It requires a separate reindex.
 Env vars are read from `.env` via `app.config.settings` — do not call `os.getenv` in app code.
 
 More detail (Alembic init, Jupyter kernel, ingestion): [docs/guides/backend-setup.md](../docs/guides/backend-setup.md).
+
+### SEC filing retrieval
+
+From `backend/`, run a read-only search to see fused results, the rank from each search branch, and links to the original filings. The command uses one OpenAI query embedding and reads the configured Supabase corpus. Use `--lexical-query` to give the full-text branch focused terms or quoted phrases. `--ticker` and `--fiscal-year` apply to both branches.
+
+```bash
+uv run python -m app.retrieval 'How did Apple break down net sales by product?' \
+  --lexical-query 'iPhone Services Mac iPad' --ticker AAPL --fiscal-year 2025
+```
+
+The default test suite runs locally. Run the opt-in check against the ingested corpus with `uv run pytest -m integration -s tests/retrieval/test_corpus.py`. It uses seven query embeddings and verifies known evidence and filing filters. The typed PydanticAI tools are in [retrieval_tools.py](app/assistant/retrieval_tools.py).
