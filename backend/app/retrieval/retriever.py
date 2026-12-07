@@ -1,17 +1,30 @@
 from asyncio import to_thread
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
+from datetime import date
 from math import isfinite
 from typing import Annotated
 from uuid import UUID
 
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import Connection, Engine, Select, create_engine, make_url, text, tuple_
+from sqlalchemy import (
+    Connection,
+    Engine,
+    Select,
+    create_engine,
+    make_url,
+    select,
+    text,
+    tuple_,
+)
 
 from app.retrieval.fusion import reciprocal_rank_fusion
+from app.retrieval.keywords import extract_keyword_query
 from app.retrieval.queries import (
     CHUNKS,
+    DOCUMENTS,
+    FISCAL_YEAR,
     filing_filters,
     lexical_query,
     passage_query,
@@ -49,6 +62,8 @@ class Passage(BaseModel):
     accession_number: str
     ticker: str
     form: str
+    filing_date: date
+    report_date: date | None
     fiscal_year: int
     source_url: str
     section: str | None
@@ -78,7 +93,13 @@ def fetch_passages(connection: Connection, statement: Select) -> list[Passage]:
 
 class DocumentRetriever:
     def __init__(
-        self, engine: Engine, client: AsyncOpenAI, model: str, dimensions: int
+        self,
+        engine: Engine,
+        client: AsyncOpenAI,
+        model: str,
+        dimensions: int,
+        *,
+        keyword_model: str,
     ) -> None:
         if dimensions != CHUNKS.c.embedding.type.dim:
             raise ValueError(
@@ -88,6 +109,7 @@ class DocumentRetriever:
         self.client = client
         self.model = model
         self.dimensions = dimensions
+        self.keyword_model = keyword_model
 
     @contextmanager
     def _reader(self) -> Iterator[Connection]:
@@ -116,17 +138,47 @@ class DocumentRetriever:
             raise ValueError("OpenAI returned an invalid query vector")
         return embedding
 
+    async def available_filings(self) -> dict[str, list[int]]:
+        return await to_thread(self._available_filings)
+
+    def _available_filings(self) -> dict[str, list[int]]:
+        statement = (
+            select(DOCUMENTS.c.ticker, FISCAL_YEAR)
+            .where(
+                select(CHUNKS.c.id)
+                .where(CHUNKS.c.document_id == DOCUMENTS.c.id)
+                .exists()
+            )
+            .distinct()
+            .order_by(DOCUMENTS.c.ticker, FISCAL_YEAR)
+        )
+        years: dict[str, list[int]] = {}
+        with self._reader() as connection:
+            for ticker, year in connection.execute(statement):
+                years.setdefault(ticker, []).append(int(year))
+        return years
+
     async def search(self, request: SearchRequest) -> list[SearchHit]:
         vector = await self._embed(request.query)
-        return await to_thread(self._search, request, vector)
+        keyword = request.lexical_query
+        if keyword is None:
+            keyword = await extract_keyword_query(
+                self.client,
+                self.keyword_model,
+                request.model_dump_json(
+                    include={"query", "ticker", "fiscal_year"}, exclude_none=True
+                ),
+            )
+        return await to_thread(self._search, request, vector, keyword)
 
-    def _search(self, request: SearchRequest, vector: list[float]) -> list[SearchHit]:
+    def _search(
+        self, request: SearchRequest, vector: list[float], keyword: str
+    ) -> list[SearchHit]:
         filters = filing_filters(request.ticker, request.fiscal_year)
         with self._reader() as connection:
             if not filters:
                 connection.execute(text("SET LOCAL hnsw.ef_search = 100"))
             semantic = list(connection.scalars(semantic_query(vector, filters)))
-            keyword = request.lexical_query or request.query
             lexical = list(connection.scalars(lexical_query(keyword, filters)))
             ranking = reciprocal_rank_fusion(semantic, lexical)[: request.limit]
             if not ranking:
@@ -213,6 +265,7 @@ async def open_retriever() -> AsyncIterator[DocumentRetriever]:
                 client,
                 settings.openai_embedding_model,
                 settings.openai_embedding_dimensions,
+                keyword_model=settings.openai_chat_model,
             )
     finally:
         await to_thread(engine.dispose)

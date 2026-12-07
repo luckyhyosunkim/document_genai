@@ -1,4 +1,6 @@
+import json
 from asyncio import run
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
@@ -8,6 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy.dialects import postgresql
 
 from app.retrieval.fusion import reciprocal_rank_fusion
+from app.retrieval.keywords import KeywordSelection
 from app.retrieval.queries import filing_filters, lexical_query, semantic_query
 from app.retrieval.retriever import DocumentRetriever, SearchRequest
 
@@ -67,6 +70,8 @@ def sample_row(chunk: int, document: int, index: int) -> dict:
         "accession_number": "0000320193-25-000079",
         "ticker": "AAPL",
         "form": "10-K",
+        "filing_date": date(2025, 10, 31),
+        "report_date": date(2025, 9, 27),
         "fiscal_year": 2025,
         "source_url": "https://example.test/filing",
         "section": None,
@@ -74,13 +79,26 @@ def sample_row(chunk: int, document: int, index: int) -> dict:
     }
 
 
-def test_retriever_loads_ranked_passages_and_neighbors_by_filing():
+@pytest.mark.parametrize(
+    ("override", "expected_keywords"),
+    [(None, '"iPhone" OR "net sales" OR "product revenue"'), ('"iPhone"', '"iPhone"')],
+)
+def test_retriever_loads_ranked_passages_and_neighbors_by_filing(
+    override, expected_keywords
+):
     engine = MagicMock()
     connection = engine.begin.return_value.__enter__.return_value
     client = MagicMock()
     client.embeddings.create = AsyncMock(
         return_value=SimpleNamespace(
             data=[SimpleNamespace(index=0, embedding=[0.25] * 1536)]
+        )
+    )
+    client.responses.parse = AsyncMock(
+        return_value=SimpleNamespace(
+            output_parsed=KeywordSelection(
+                terms=["iPhone", ' "net  sales" ', "product revenue"]
+            )
         )
     )
     connection.scalars.side_effect = [[UUID(int=2), UUID(int=1)], [UUID(int=1)]]
@@ -99,10 +117,12 @@ def test_retriever_loads_ranked_passages_and_neighbors_by_filing():
         )
 
     connection.execute.side_effect = execute
-    retriever = DocumentRetriever(engine, client, "text-embedding-3-small", 1536)
+    retriever = DocumentRetriever(
+        engine, client, "text-embedding-3-small", 1536, keyword_model="chat-model"
+    )
     hits = run(
         retriever.search(
-            SearchRequest(query="Phone sales", lexical_query="iPhone", ticker="AAPL")
+            SearchRequest(query="Phone sales", lexical_query=override, ticker="AAPL")
         )
     )
     assert [hit.passage.chunk_id.int for hit in hits] == [1, 2]
@@ -119,8 +139,33 @@ def test_retriever_loads_ranked_passages_and_neighbors_by_filing():
     )
     assert (
         connection.scalars.call_args_list[1].args[0].compile().params["lexical_query"]
-        == "iPhone"
+        == expected_keywords
     )
+    if override is None:
+        client.responses.parse.assert_awaited_once()
+        extraction = client.responses.parse.await_args.kwargs
+        assert extraction["model"] == "chat-model"
+        assert extraction["text_format"] is KeywordSelection
+        assert json.loads(extraction["input"]) == {
+            "query": "Phone sales",
+            "ticker": "AAPL",
+        }
+    else:
+        client.responses.parse.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "terms",
+    [
+        ["revenue", "net sales"],
+        ["A", "B", "C", "D", "E", "F"],
+        ["iPhone", " IPHONE ", "net sales"],
+        ["iPhone", "net sales", '"-"'],
+    ],
+)
+def test_keyword_selection_requires_three_to_five_distinct_search_terms(terms):
+    with pytest.raises(ValidationError):
+        KeywordSelection(terms=terms)
 
 
 def test_invalid_embedding_fails_before_querying_the_database():
@@ -129,7 +174,9 @@ def test_invalid_embedding_fails_before_querying_the_database():
     client.embeddings.create = AsyncMock(
         return_value=SimpleNamespace(data=[SimpleNamespace(index=0, embedding=[0.25])])
     )
-    retriever = DocumentRetriever(engine, client, "text-embedding-3-small", 1536)
+    retriever = DocumentRetriever(
+        engine, client, "text-embedding-3-small", 1536, keyword_model="chat-model"
+    )
     with pytest.raises(ValueError, match="invalid query vector"):
         run(retriever.search(SearchRequest(query="revenue")))
     engine.begin.assert_not_called()

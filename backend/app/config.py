@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     supabase_service_role_key: NonBlank = Field(repr=False)
     database_url: NonBlank = Field(repr=False)
     openai_api_key: NonBlank = Field(repr=False)
+    openai_chat_model: NonBlank = "gpt-5.4-mini"
     openai_embedding_model: NonBlank
     openai_embedding_dimensions: PositiveInt
     allowed_origins: Annotated[list[NonBlank], NoDecode, Field(min_length=1)]

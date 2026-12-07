@@ -34,7 +34,8 @@ def main() -> None:
     )
     parser.add_argument("query", help="Question to search for by meaning.")
     parser.add_argument(
-        "--lexical-query", help="Focused keywords or phrases for full-text search."
+        "--lexical-query",
+        help="Override automatic keyword extraction for full-text search.",
     )
     parser.add_argument("--ticker", help="Filter by company ticker.")
     parser.add_argument("--fiscal-year", type=int, help="Filter by fiscal year.")

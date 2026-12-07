@@ -139,18 +139,20 @@ The live check found the expected evidence in the first fused result or its imme
 
 Goal: grounded answers with enforced citations — the core product contract.
 
-- [ ] `assistant/instructions.md` — product contract (cite everything, refuse to invent, no stock picks)
-- [ ] PydanticAI agent with typed deps (`DocumentAgentDeps`) and output (`GroundedAnswer`)
-- [ ] Register the Phase 5 retrieval tools with the grounded agent
-- [ ] `chat/orchestrator.py` — one turn: retrieve → agent → validate → stream → persist
-- [ ] `grounding/validator.py` — every citation maps to a retrieved passage; fail closed on violation
-- [ ] `chat/streaming.py` — AI SDK-compatible stream (text deltas + citation metadata parts)
-- [ ] Persist `message_citations` linked to assistant messages
-- [ ] Unit tests: citation validation, grounding enforcement, message conversion
-- [ ] Verify against [client-brief example questions](client-brief.md#example-analyst-questions):
-  - [ ] Answers cite specific filings and pages
-  - [ ] Under-specified questions get "not enough evidence" responses
-  - [ ] Question 10 (generative AI margins) refuses to infer beyond filings
+- [x] `assistant/instructions.md` — require filing evidence for claims and abstain when evidence is insufficient
+- [x] PydanticAI agent with typed deps (`DocumentAgentDeps`) and output (`GroundedAnswer`)
+- [x] Register Phase 5 retrieval tools and track evidence returned during the current turn
+- [x] Prepare and validate the answer, commit the turn, then stream the saved reply
+- [x] Resolve each citation to a retrieved chunk and copy its exact source line
+- [x] Stream text and citation metadata and preserve both in history and replay
+- [x] Persist `message_citations` atomically with their assistant messages
+- [x] Unit tests for citations, grounding, message conversion, retries, and failure handling
+- [x] Verify rollback, authorization, and replay in isolated PostgreSQL and test stream and history reload in Chrome
+- [ ] Apply migration `0003_commit_chat_citations` to a hosted test Supabase project and verify the deployed chat flow
+- [x] Verify representative [client brief](client-brief.md#example-analyst-questions) questions against the live corpus
+  - [x] Apple, Alphabet, and NVIDIA answers link exact excerpts to their filings and include sections and any available page numbers
+  - [x] The Amazon question and a follow-up with an unspecified company return insufficient evidence
+  - [x] Question 10 (generative AI margins) refuses to infer beyond filings
 
 ---
 

@@ -1,0 +1,132 @@
+import asyncio
+import json
+from pathlib import Path
+
+from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai.models import Model
+from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
+from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.usage import UsageLimits
+
+from app.assistant.outputs import GroundedAnswer
+from app.assistant.retrieval_tools import DocumentAgentDeps, retrieval_tools
+from app.chat.schemas import (
+    CitationData,
+    CitationPart,
+    MessagePart,
+    TextPart,
+    UIMessage,
+)
+from app.config import settings
+from app.grounding.validator import GroundingError, resolve_citations
+from app.retrieval.retriever import open_retriever
+
+INSTRUCTIONS = Path(__file__).with_name("instructions.md").read_text(encoding="utf-8")
+TURN_TIMEOUT_SECONDS = 90
+REFUSALS = {
+    "insufficient_evidence": "I don’t have enough evidence in the available SEC filings to answer that question.",
+    "out_of_scope": "I can help research the available SEC filings. I can’t provide stock picks, personalized trading advice, or external-source research.",
+}
+
+
+def build_agent(model: Model) -> Agent[DocumentAgentDeps, GroundedAnswer]:
+    agent = Agent(
+        model,
+        deps_type=DocumentAgentDeps,
+        output_type=GroundedAnswer,
+        instructions=INSTRUCTIONS,
+        toolsets=[retrieval_tools],
+        retries=1,
+    )
+
+    @agent.output_validator
+    def validate(
+        ctx: RunContext[DocumentAgentDeps], answer: GroundedAnswer
+    ) -> GroundedAnswer:
+        try:
+            resolve_citations(answer, ctx.deps.evidence)
+        except GroundingError as exc:
+            raise ModelRetry(str(exc)) from exc
+        return answer
+
+    return agent
+
+
+def render_answer(answer: GroundedAnswer, deps: DocumentAgentDeps) -> list[MessagePart]:
+    if answer.status != "answered":
+        return [TextPart(type="text", text=REFUSALS[answer.status])]
+
+    text = []
+    citations: dict[tuple[str, str], CitationPart] = {}
+    for claim, sources in zip(
+        answer.claims, resolve_citations(answer, deps.evidence), strict=True
+    ):
+        references = []
+        for passage, quote in sources:
+            key = (str(passage.chunk_id), quote)
+            if key not in citations:
+                number = len(citations) + 1
+                citations[key] = CitationPart(
+                    id=f"citation-{number}",
+                    data=CitationData(
+                        number=number,
+                        chunk_id=passage.chunk_id,
+                        document_id=passage.document_id,
+                        accession_number=passage.accession_number,
+                        ticker=passage.ticker,
+                        form=passage.form,
+                        filing_date=passage.filing_date,
+                        report_date=passage.report_date,
+                        fiscal_year=passage.fiscal_year,
+                        source_url=passage.source_url,
+                        section=passage.section,
+                        pages=passage.pages,
+                        quote=quote,
+                    ),
+                )
+            references.append(f"[{citations[key].data.number}]")
+        text.append(f"{claim.text} {' '.join(dict.fromkeys(references))}")
+    return [TextPart(type="text", text="\n\n".join(text)), *citations.values()]
+
+
+async def run_answer(
+    agent: Agent[DocumentAgentDeps, GroundedAnswer],
+    deps: DocumentAgentDeps,
+    question: str,
+    history: list[UIMessage],
+    *,
+    coverage: dict[str, list[int]] | None = None,
+) -> list[MessagePart]:
+    prompt = json.dumps(
+        {
+            "conversation_context": [
+                {"role": message.role, "text": message.content} for message in history
+            ],
+            "question": question,
+            "available_filing_years_by_ticker": coverage,
+        },
+        ensure_ascii=False,
+    )
+    async with asyncio.timeout(TURN_TIMEOUT_SECONDS):
+        result = await agent.run(
+            prompt,
+            deps=deps,
+            usage_limits=UsageLimits(request_limit=8, tool_calls_limit=10),
+        )
+    return render_answer(result.output, deps)
+
+
+async def answer_question(question: str, history: list[UIMessage]) -> list[MessagePart]:
+    async with open_retriever() as retriever:
+        model = OpenAIResponsesModel(
+            settings.openai_chat_model,
+            provider=OpenAIProvider(openai_client=retriever.client),
+            settings=OpenAIResponsesModelSettings(openai_store=False),
+        )
+        return await run_answer(
+            build_agent(model),
+            DocumentAgentDeps(retriever),
+            question,
+            history,
+            coverage=await retriever.available_filings(),
+        )

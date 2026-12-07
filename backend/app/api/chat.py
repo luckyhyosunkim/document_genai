@@ -55,7 +55,9 @@ async def chat_stream(
         credentials.credentials, body.thread_id, message
     )
     return StreamingResponse(
-        stream_reply(request, body.thread_id, owner, message, saved),
+        stream_reply(
+            request, body.thread_id, owner, credentials.credentials, message, saved
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", STREAM_HEADER: "v1"},
     )

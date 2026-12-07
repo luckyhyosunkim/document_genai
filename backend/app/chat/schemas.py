@@ -1,8 +1,9 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic.alias_generators import to_camel
 
 MessageId = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
@@ -25,19 +26,52 @@ class TextPart(BaseModel):
     text: str
 
 
+class CitationData(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel, validate_by_name=True, serialize_by_alias=True
+    )
+
+    number: int = Field(ge=1)
+    chunk_id: UUID
+    document_id: UUID
+    accession_number: str
+    ticker: str
+    form: str
+    filing_date: date
+    report_date: date | None
+    fiscal_year: int
+    source_url: str
+    section: str | None
+    pages: list[int]
+    quote: str
+
+
+class CitationPart(BaseModel):
+    type: Literal["data-citation"] = "data-citation"
+    id: str
+    data: CitationData
+
+
+MessagePart = Annotated[TextPart | CitationPart, Field(discriminator="type")]
+
+
 class UIMessage(BaseModel):
     id: MessageId
     role: Literal["user", "assistant"]
-    parts: list[TextPart] = Field(min_length=1)
+    parts: list[MessagePart] = Field(min_length=1)
 
     @property
     def content(self) -> str:
-        return "".join(part.text for part in self.parts)
+        return "".join(part.text for part in self.parts if isinstance(part, TextPart))
 
     @model_validator(mode="after")
     def validate_text(self) -> Self:
         if not self.id.strip() or "\x00" in self.id or "\x00" in self.content:
             raise ValueError("Message ID and text must be valid for storage")
+        if self.role == "user" and any(
+            isinstance(part, CitationPart) for part in self.parts
+        ):
+            raise ValueError("User messages can only contain text")
         return self
 
 

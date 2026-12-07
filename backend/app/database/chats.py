@@ -107,6 +107,19 @@ async def read_history(token: str, thread_id: UUID) -> list[UIMessage]:
     return messages
 
 
+async def read_recent_history(token: str, thread_id: UUID) -> list[UIMessage]:
+    async with _database(token) as db:
+        response = await (
+            db.from_("chat_messages")
+            .select(MESSAGE_COLUMNS)
+            .eq("thread_id", str(thread_id))
+            .order("position", desc=True)
+            .limit(10)
+            .execute()
+        )
+    return [_message(row) for row in reversed(response.data)]
+
+
 async def find_saved_reply(
     token: str, thread_id: UUID, user: UIMessage
 ) -> UIMessage | None:
@@ -146,8 +159,8 @@ async def save_turn(
             {
                 "p_thread_id": str(thread_id),
                 "p_owner_id": str(owner),
-                "p_user_message": user.model_dump(),
-                "p_assistant_message": reply.model_dump(),
+                "p_user_message": user.model_dump(mode="json"),
+                "p_assistant_message": reply.model_dump(mode="json"),
                 "p_user_content": user.content,
                 "p_assistant_content": reply.content,
             },

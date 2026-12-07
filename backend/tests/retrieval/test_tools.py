@@ -1,4 +1,5 @@
 from asyncio import run
+from datetime import date
 from unittest.mock import AsyncMock
 from uuid import UUID
 
@@ -19,6 +20,8 @@ def test_pydantic_ai_tools_return_typed_retrieval_evidence():
         accession_number="0000320193-25-000079",
         ticker="AAPL",
         form="10-K",
+        filing_date=date(2025, 10, 31),
+        report_date=date(2025, 9, 27),
         fiscal_year=2025,
         source_url="https://example.test/apple",
         section="Management's Discussion and Analysis",
@@ -51,7 +54,7 @@ def test_pydantic_ai_tools_return_typed_retrieval_evidence():
                             "query": "Phone sales",
                             "ticker": "aapl",
                             "fiscal_year": 2025,
-                            "lexical_query": "iPhone",
+                            "keywords": ["iPhone", "net sales", "product revenue"],
                             "limit": 5,
                         },
                     )
@@ -66,10 +69,11 @@ def test_pydantic_ai_tools_return_typed_retrieval_evidence():
                     ToolCallPart("read_surrounding_chunks", args),
                 ]
             )
-        assert {part.tool_name: part.content for part in results} == {
-            "read_chunk": passage,
-            "read_surrounding_chunks": [],
-        }
+        returned = {part.tool_name: part.content for part in results}
+        assert returned["read_chunk"].chunk_id == passage.chunk_id
+        assert returned["read_chunk"].lines == ["1: iPhone net sales"]
+        assert "content" not in returned["read_chunk"].model_dump()
+        assert returned["read_surrounding_chunks"] == []
         return ModelResponse(parts=[TextPart("Done")])
 
     agent = Agent(
@@ -82,7 +86,7 @@ def test_pydantic_ai_tools_return_typed_retrieval_evidence():
             query="Phone sales",
             ticker="AAPL",
             fiscal_year=2025,
-            lexical_query="iPhone",
+            lexical_query='"iPhone" OR "net sales" OR "product revenue"',
             limit=5,
         )
     )

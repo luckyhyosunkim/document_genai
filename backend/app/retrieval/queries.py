@@ -81,6 +81,8 @@ def passage_query() -> Select:
         DOCUMENTS.c.accession_number,
         DOCUMENTS.c.ticker,
         DOCUMENTS.c.form,
+        DOCUMENTS.c.filing_date,
+        DOCUMENTS.c.report_date,
         FISCAL_YEAR.label("fiscal_year"),
         DOCUMENTS.c.source_url,
         metadata["section"].astext.label("section"),

@@ -147,12 +147,12 @@ backend/app/
 │   └── dependencies.py         # Supabase JWT verification and current user dependency
 ├── chat/
 │   ├── orchestrator.py         # Coordinates one chat turn end-to-end
-│   ├── messages.py             # Converts AI SDK messages to and from internal message types
-│   └── streaming.py            # Emits AI SDK-compatible streaming events
+│   ├── schemas.py              # AI SDK message and citation types
+│   └── stream.py               # Emits AI SDK-compatible streaming events
 ├── assistant/
 │   ├── agent.py                # PydanticAI agent definition
-│   ├── deps.py                 # Runtime dependency dataclass for the agent
-│   ├── outputs.py              # GroundedAnswer, Citation, and SourcePassage
+│   ├── retrieval_tools.py      # Retrieval tools and per-turn evidence
+│   ├── outputs.py              # GroundedAnswer, cited claims, and evidence references
 │   └── instructions.md         # System instructions and product contract
 ├── retrieval/
 │   ├── queries.py              # pgvector and full-text SQL queries
@@ -174,16 +174,13 @@ The agent should receive explicit dependencies rather than reaching into globals
 ```python
 @dataclass
 class DocumentAgentDeps:
-    user_id: str
-    thread_id: str
     retriever: DocumentRetriever
-    grounding_validator: GroundingValidator
+    evidence: dict[UUID, Passage] = field(default_factory=dict)
 
 
 class GroundedAnswer(BaseModel):
-    answer: str
-    citations: list[Citation]
-    cited_passages: list[SourcePassage]
+    status: Literal["answered", "insufficient_evidence", "out_of_scope"]
+    claims: list[CitedClaim]
 ```
 
 The agent's instructions should encode the product contract:
@@ -240,7 +237,7 @@ Recommended backend units:
 
 ## Streaming Contract
 
-The frontend should receive incremental assistant output, not wait for a full answer. FastAPI should expose a streaming endpoint that emits AI SDK-compatible message parts.
+FastAPI sends AI SDK-compatible message parts. The client shows its waiting state while the backend prepares and validates the answer. It receives the saved answer as text deltas and citation parts.
 
 Recommended endpoint:
 
@@ -263,8 +260,8 @@ The `messages` payload should use the AI SDK UI message format at the frontend b
 
 Streaming responsibilities:
 
-- Send text deltas as the answer is generated.
-- Send citation/source metadata as structured parts once available.
+- Send SSE keepalives while the agent retrieves evidence and generates an answer.
+- Validate citations and commit the complete turn before sending any answer text. Send the saved text as deltas and each citation as a `data-citation` part.
 - Send clear error events for authentication failures, missing threads, retrieval failures, and grounding failures.
 - Persist only after the assistant run completes successfully, unless a separate partial-message model is deliberately introduced later.
 

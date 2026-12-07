@@ -1,0 +1,35 @@
+from typing import Annotated, Literal, Self
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+
+class EvidenceQuote(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chunk_id: UUID
+    line: int = Field(ge=1)
+
+
+class CitedClaim(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)
+    ]
+    citations: list[EvidenceQuote] = Field(min_length=1, max_length=4)
+
+
+class GroundedAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["answered", "insufficient_evidence", "out_of_scope"]
+    claims: list[CitedClaim] = Field(max_length=10)
+
+    @model_validator(mode="after")
+    def validate_status(self) -> Self:
+        if bool(self.claims) != (self.status == "answered"):
+            raise ValueError(
+                "Answered responses require cited claims. Other responses require an empty claims list."
+            )
+        return self

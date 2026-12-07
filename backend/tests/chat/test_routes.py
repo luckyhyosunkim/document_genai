@@ -31,6 +31,8 @@ class MockSupabase:
         self.rows = []
         self.commits = 0
         self.fail_commit = False
+        self.agent_calls = []
+        self.racing_reply = None
 
     def handle(self, request: Request) -> Response:
         path = request.url.path
@@ -89,6 +91,8 @@ class MockSupabase:
                     rows = [row for row in rows if row["position"] > int(position)]
                 else:
                     rows = [row for row in rows if row["position"] == int(position)]
+            if params.get("order") == "position.desc":
+                rows = sorted(rows, key=lambda row: row["position"], reverse=True)[:10]
             return Response(200, json=rows)
 
         assert path == "/rest/v1/rpc/commit_chat_turn" and service_role
@@ -97,6 +101,9 @@ class MockSupabase:
             return Response(409, json={"code": "PT409", "message": "Conflict"})
         body = json.loads(request.content)
         assert body["p_thread_id"] == THREAD and body["p_owner_id"] == OWNER
+        if self.racing_reply is not None:
+            body["p_assistant_message"] = self.racing_reply
+            body["p_assistant_content"] = self.racing_reply["parts"][0]["text"]
         for position, role in enumerate(("user", "assistant"), start=len(self.rows)):
             self.rows.append(
                 {
@@ -124,6 +131,8 @@ def api(monkeypatch):
     }.items():
         monkeypatch.setenv(name, value)
     from app.auth import dependencies
+    from app.chat import orchestrator
+    from app.chat.schemas import CitationData, CitationPart, TextPart
     from app.database import chats
     from app.main import app
 
@@ -150,6 +159,34 @@ def api(monkeypatch):
     monkeypatch.setattr(dependencies, "create_user_client", user_client)
     monkeypatch.setattr(chats, "create_user_client", user_client)
     monkeypatch.setattr(chats, "create_service_role_client", service_client)
+
+    async def answer(question, history):
+        database.agent_calls.append((question, history))
+        return [
+            TextPart(type="text", text="Apple reported net sales. [1]"),
+            CitationPart(
+                id="citation-1",
+                data=CitationData.model_validate(
+                    {
+                        "number": 1,
+                        "chunkId": OWNER,
+                        "documentId": THREAD,
+                        "accessionNumber": "0000320193-25-000079",
+                        "ticker": "AAPL",
+                        "form": "10-K",
+                        "filingDate": "2025-10-31",
+                        "reportDate": "2025-09-27",
+                        "fiscalYear": 2025,
+                        "sourceUrl": "https://www.sec.gov/filing",
+                        "section": "Revenue",
+                        "pages": [],
+                        "quote": "The following table shows net sales by category",
+                    }
+                ),
+            ),
+        ]
+
+    monkeypatch.setattr(orchestrator, "answer_question", answer)
     with TestClient(app) as http:
         yield http, database
 
@@ -215,9 +252,8 @@ def test_stream_saved_history_and_replay(api):
         "start",
         "text-start",
         "text-delta",
-        "text-delta",
-        "text-delta",
         "text-end",
+        "data-citation",
         "finish",
     ]
     history = http.get(f"/chat/threads/{THREAD}/messages", headers=HEADERS).json()[
@@ -228,8 +264,11 @@ def test_stream_saved_history_and_replay(api):
     assert history[1]["parts"][0]["text"] == "".join(
         part["delta"] for part in parts if part["type"] == "text-delta"
     )
+    assert history[1]["parts"][1] == parts[-2]
+    assert parts[-2]["data"]["chunkId"] == OWNER
     replay = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
-    assert events(replay)[0] == parts[0] and database.commits == 1
+    assert events(replay) == parts and database.commits == 1
+    assert database.agent_calls == [("Show the filing.", [])]
     assert len(database.rows) == 2
     different = {**USER_MESSAGE, "parts": [{"type": "text", "text": "Changed"}]}
     conflict = http.post(
@@ -243,8 +282,23 @@ def test_failed_write_has_no_success_event(api):
     database.fail_commit = True
     response = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
     kinds = [part["type"] for part in events(response)]
-    assert kinds[-1] == "error" and "finish" not in kinds
+    assert kinds == ["error"]
     assert not database.rows
+
+
+def test_grounding_failure_does_not_stream_or_save_a_reply(api, monkeypatch):
+    from app.chat import orchestrator
+    from app.grounding.validator import GroundingError
+
+    async def fail(*args):
+        raise GroundingError("Unverified private candidate text")
+
+    monkeypatch.setattr(orchestrator, "answer_question", fail)
+    http, database = api
+    response = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
+    assert [event["type"] for event in events(response)] == ["error"]
+    assert "Unverified private candidate text" not in response.text
+    assert database.commits == 0
 
 
 def test_existing_history_without_message_json(api):
@@ -268,3 +322,29 @@ def test_existing_history_without_message_json(api):
             },
         ]
     }
+
+
+def test_streams_the_winning_committed_reply_after_a_race(api):
+    http, database = api
+    database.racing_reply = {
+        "id": "racing-reply",
+        "role": "assistant",
+        "parts": [{"type": "text", "text": "Reply from the first commit"}],
+    }
+    response = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
+    assert events(response)[0]["messageId"] == "racing-reply"
+    assert "Reply from the first commit" in response.text
+    assert "Apple reported" not in response.text
+
+
+def test_follow_up_uses_only_the_last_five_saved_pairs(api):
+    http, database = api
+    for index in range(7):
+        body = {**STREAM_BODY, "messages": [{**USER_MESSAGE, "id": f"message-{index}"}]}
+        response = http.post("/chat/stream", headers=HEADERS, json=body)
+        assert events(response)[-1]["type"] == "finish"
+    history = database.agent_calls[-1][1]
+    assert len(history) == 10
+    assert [message.id for message in history[::2]] == [
+        f"message-{index}" for index in range(1, 6)
+    ]

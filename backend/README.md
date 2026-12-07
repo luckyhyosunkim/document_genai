@@ -64,11 +64,19 @@ More detail (Alembic init, Jupyter kernel, ingestion): [docs/guides/backend-setu
 
 ### SEC filing retrieval
 
-From `backend/`, run a read-only search to see fused results, the rank from each search branch, and links to the original filings. The command uses one OpenAI query embedding and reads the configured Supabase corpus. Use `--lexical-query` to give the full-text branch focused terms or quoted phrases. `--ticker` and `--fiscal-year` apply to both branches.
+From `backend/`, run a read-only search to see fused results, the rank from each search branch, and links to the original filings. The command embeds the question and selects three to five terms for full-text search. Use `--lexical-query` to supply a custom full-text query. `--ticker` and `--fiscal-year` apply to both branches. [Retrieval defaults and pipeline](app/retrieval/README.md)
 
 ```bash
 uv run python -m app.retrieval 'How did Apple break down net sales by product?' \
-  --lexical-query 'iPhone Services Mac iPad' --ticker AAPL --fiscal-year 2025
+  --ticker AAPL --fiscal-year 2025
 ```
 
-The default test suite runs locally. Run the opt-in check against the ingested corpus with `uv run pytest -m integration -s tests/retrieval/test_corpus.py`. It uses seven query embeddings and verifies known evidence and filing filters. The typed PydanticAI tools are in [retrieval_tools.py](app/assistant/retrieval_tools.py).
+The default test suite runs locally. Run the opt-in check against the ingested corpus with `uv run pytest -m integration -s tests/retrieval/test_corpus.py`. It runs seven searches to verify keyword extraction, known evidence, and filing filters. The typed PydanticAI tools are in [retrieval_tools.py](app/assistant/retrieval_tools.py).
+
+### Grounded chat
+
+Apply the Alembic migrations to the target database before using the grounded chat backend. Revision `0003_commit_chat_citations` saves both messages and their verified citations in one transaction. Test the migration and chat flow on an isolated project before rolling it out. The answer model is configured with `OPENAI_CHAT_MODEL` and defaults to `gpt-5.4-mini`. It uses the existing OpenAI API key.
+
+Chat shows its waiting state while the agent searches and prepares the answer. The backend verifies the cited passages and saves the reply before sending text. The stream and saved history carry matching `data-citation` parts. The current UI displays numbered references in the answer text.
+
+Run `uv run pytest` for local checks. Run `uv run pytest -m integration -s tests/chat/test_grounded_corpus.py` to send six acceptance questions to the configured OpenAI model and read evidence from the existing Supabase corpus. That suite exercises the agent without saving chat turns.
