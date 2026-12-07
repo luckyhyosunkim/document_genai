@@ -14,6 +14,12 @@ class ThreadCreate(BaseModel):
     ) = None
 
 
+class ThreadUpdate(BaseModel):
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    ]
+
+
 class ThreadSummary(BaseModel):
     id: UUID
     title: str | None

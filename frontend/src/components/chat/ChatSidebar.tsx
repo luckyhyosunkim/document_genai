@@ -1,9 +1,11 @@
-import { FileText, Plus, MessagesSquare } from 'lucide-react'
+import { Check, FileText, MessagesSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 
 import { ChatFailure } from '@/components/chat/ChatFailure'
 import { UserMenu } from '@/components/UserMenu'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Sidebar,
   SidebarContent,
@@ -18,7 +20,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { ChatThread } from '@/lib/chat-api'
 
-export function ChatSidebar({ threads, loading, hasMore, loadingMore, listError, createError, creating, email, refresh, create, loadMore }: {
+export function ChatSidebar({ threads, loading, hasMore, loadingMore, listError, createError, creating, email, refresh, create, loadMore, renameThread, deleteThread }: {
   threads: ChatThread[]
   loading: boolean
   hasMore: boolean
@@ -30,8 +32,44 @@ export function ChatSidebar({ threads, loading, hasMore, loadingMore, listError,
   refresh: () => void
   create: () => void
   loadMore: () => void
+  renameThread: (threadId: string, title: string) => Promise<void>
+  deleteThread: (threadId: string) => Promise<void>
 }) {
   const location = useLocation()
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draftTitle, setDraftTitle] = useState('')
+  const [savingId, setSavingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<unknown>(null)
+
+  async function saveTitle(threadId: string) {
+    const title = draftTitle.trim()
+    if (!title || savingId) return
+    setSavingId(threadId)
+    setActionError(null)
+    try {
+      await renameThread(threadId, title)
+      setEditingId(null)
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  async function removeThread(threadId: string, title: string) {
+    if (!window.confirm(`Delete “${title}” and all of its messages? This cannot be undone.`)) return
+    setDeletingId(threadId)
+    setActionError(null)
+    try {
+      await deleteThread(threadId)
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border">
       <SidebarHeader className="gap-4 p-3">
@@ -53,16 +91,35 @@ export function ChatSidebar({ threads, loading, hasMore, loadingMore, listError,
           <SidebarGroupContent>
             {loading && <p className="px-2 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden" role="status">Loading conversations…</p>}
             {listError != null && <div className="group-data-[collapsible=icon]:hidden"><ChatFailure error={listError} fallback="Could not load conversations." retry={refresh} /></div>}
+            {actionError != null && <div className="group-data-[collapsible=icon]:hidden"><ChatFailure error={actionError} fallback="Could not update this conversation." /></div>}
             {!loading && listError == null && threads.length === 0 && (
               <p className="px-2 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">Your research conversations will appear here.</p>
             )}
             <SidebarMenu aria-label="Past conversations">
               {threads.map((thread) => (
                 <SidebarMenuItem key={thread.id}>
-                  <SidebarMenuButton isActive={location.pathname === `/chat/${thread.id}`} render={<NavLink to={`/chat/${thread.id}`} />} tooltip={thread.title ?? 'Untitled chat'}>
-                    <MessagesSquare aria-hidden />
-                    <span>{thread.title ?? 'Untitled chat'}</span>
-                  </SidebarMenuButton>
+                  {editingId === thread.id ? (
+                    <form className="flex h-8 items-center gap-1" onSubmit={(event) => { event.preventDefault(); void saveTitle(thread.id) }}>
+                      <Input autoFocus aria-label="Conversation title" maxLength={120} value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setEditingId(null) }} />
+                      <Button type="submit" variant="ghost" size="icon-xs" aria-label="Save conversation title" disabled={!draftTitle.trim() || savingId === thread.id}><Check aria-hidden /></Button>
+                      <Button type="button" variant="ghost" size="icon-xs" aria-label="Cancel editing title" onClick={() => setEditingId(null)} disabled={savingId === thread.id}><X aria-hidden /></Button>
+                    </form>
+                  ) : (
+                    <>
+                      <SidebarMenuButton className="pr-16" isActive={location.pathname === `/chat/${thread.id}`} render={<NavLink to={`/chat/${thread.id}`} />} tooltip={thread.title ?? 'Untitled chat'}>
+                        <MessagesSquare aria-hidden />
+                        <span>{thread.title ?? 'Untitled chat'}</span>
+                      </SidebarMenuButton>
+                      <div data-sidebar="menu-action" className="absolute right-1 top-1 flex items-center gap-0.5 group-data-[collapsible=icon]:hidden">
+                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Edit ${thread.title ?? 'Untitled chat'}`} onClick={() => { setActionError(null); setDraftTitle(thread.title ?? ''); setEditingId(thread.id) }}>
+                          <Pencil aria-hidden />
+                        </Button>
+                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Delete ${thread.title ?? 'Untitled chat'}`} disabled={deletingId === thread.id} onClick={() => void removeThread(thread.id, thread.title ?? 'Untitled chat')}>
+                          <Trash2 aria-hidden />
+                        </Button>
+                      </div>
+                    </>
+                  )}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

@@ -3,14 +3,13 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import UUID
 
+from app.chat.schemas import CitationTable, TextPart, ThreadSummary, UIMessage
+from app.database.supabase import create_service_role_client, create_user_client
+from app.grounding.tables import table_for_quote
 from fastapi import HTTPException
 from httpx import RequestError
 from postgrest import AsyncPostgrestClient
 from supabase import PostgrestAPIError
-
-from app.chat.schemas import CitationTable, TextPart, ThreadSummary, UIMessage
-from app.database.supabase import create_service_role_client, create_user_client
-from app.grounding.tables import table_for_quote
 
 THREAD_COLUMNS = "id,title,created_at,updated_at"
 MESSAGE_COLUMNS = "id,position,role,content,message_json"
@@ -103,6 +102,37 @@ async def create_thread(token: str, owner: UUID, title: str | None) -> ThreadSum
             .execute()
         )
     return ThreadSummary.model_validate(response.data)
+
+
+async def rename_thread(
+    token: str, owner: UUID, thread_id: UUID, title: str
+) -> ThreadSummary:
+    async with _database(token) as db:
+        response = await (
+            db.from_("chat_threads")
+            .update({"title": title})
+            .eq("id", str(thread_id))
+            .eq("user_id", str(owner))
+            .select(THREAD_COLUMNS)
+            .execute()
+        )
+    if not response.data:
+        raise HTTPException(404, "Thread not found")
+    return ThreadSummary.model_validate(response.data[0])
+
+
+async def delete_thread(token: str, owner: UUID, thread_id: UUID) -> None:
+    async with _database(token) as db:
+        response = await (
+            db.from_("chat_threads")
+            .delete()
+            .eq("id", str(thread_id))
+            .eq("user_id", str(owner))
+            .select("id")
+            .execute()
+        )
+    if not response.data:
+        raise HTTPException(404, "Thread not found")
 
 
 async def require_thread_owner(thread_id: UUID, owner: UUID) -> None:

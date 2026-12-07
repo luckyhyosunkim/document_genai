@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { ChatSidebar } from '@/components/chat/ChatSidebar'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -14,6 +14,7 @@ const PAGE_SIZE = 25
 
 export function ChatLayout({ email }: { email?: string }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [threads, setThreads] = useState<ChatThread[]>([])
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('chat-sidebar-open') !== 'false')
   const [hasMore, setHasMore] = useState(false)
@@ -82,6 +83,17 @@ export function ChatLayout({ email }: { email?: string }) {
     }
   }
 
+  async function renameThread(threadId: string, title: string) {
+    const updated = await chatApi.rename(threadId, title)
+    setThreads((previous) => previous.map((thread) => thread.id === updated.id ? updated : thread))
+  }
+
+  async function deleteThread(threadId: string) {
+    await chatApi.delete(threadId)
+    setThreads((previous) => previous.filter((thread) => thread.id !== threadId))
+    if (location.pathname === `/chat/${threadId}`) void navigate('/chat')
+  }
+
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={(open) => {
       setSidebarOpen(open)
@@ -99,6 +111,8 @@ export function ChatLayout({ email }: { email?: string }) {
         create={create}
         loadingMore={loadingMore}
         loadMore={() => void loadMore()}
+        renameThread={renameThread}
+        deleteThread={deleteThread}
       />
       <SidebarInset className="min-h-svh overflow-hidden md:h-svh md:min-h-0">
         <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background/90 px-3 backdrop-blur md:px-5">

@@ -18,6 +18,11 @@ export const chatApi = {
     return api.get<ChatThread[]>(`/chat/threads?${query}`)
   },
   create: () => api.post<ChatThread>('/chat/threads', {}),
+  rename: (threadId: string, title: string) => api.patch<ChatThread>(
+    `/chat/threads/${encodeURIComponent(threadId)}`,
+    { title },
+  ),
+  delete: (threadId: string) => api.delete<void>(`/chat/threads/${encodeURIComponent(threadId)}`),
   history: (threadId: string) => api.get<{ messages: ChatMessage[] }>(
     `/chat/threads/${encodeURIComponent(threadId)}/messages`,
   ),
