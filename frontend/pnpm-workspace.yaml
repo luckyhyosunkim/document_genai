@@ -1,0 +1,2 @@
+# Wait seven days before installing a newly released package version.
+minimumReleaseAge: 10080

@@ -1,0 +1,7 @@
+**/.env
+**/.env.*
+**/.npmrc
+.git
+node_modules
+dist
+**/*.tsbuildinfo

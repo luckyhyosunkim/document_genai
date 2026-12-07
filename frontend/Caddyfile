@@ -1,0 +1,18 @@
+{
+	admin off
+}
+
+http://:{$PORT} {
+	root * /srv
+	encode zstd gzip
+
+	handle /assets/* {
+		file_server
+	}
+
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
