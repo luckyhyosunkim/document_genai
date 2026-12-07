@@ -1,10 +1,13 @@
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from openai import OpenAIError
 from pydantic import Field, computed_field
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.toolsets import FunctionToolset
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.chat.progress import ReportProgress, RetrievalError, ignore_progress
 from app.retrieval.keywords import SearchKeywords, keyword_query
 from app.retrieval.retriever import (
     DocumentRetriever,
@@ -39,6 +42,7 @@ class ToolSearchHit(SearchHit):
 class DocumentAgentDeps:
     retriever: DocumentRetriever
     evidence: dict[UUID, Passage] = field(default_factory=dict)
+    report: ReportProgress = ignore_progress
 
     def record(self, passages: list[Passage]) -> None:
         self.evidence.update((passage.chunk_id, passage) for passage in passages)
@@ -78,7 +82,13 @@ async def search_filings(
         lexical_query=keyword_query(keywords),
         limit=limit,
     )
-    hits = await ctx.deps.retriever.search(request)
+    ctx.deps.report("searching")
+    try:
+        hits = await ctx.deps.retriever.search(request)
+    except (OpenAIError, SQLAlchemyError, ValueError) as exc:
+        raise RetrievalError("Filing search failed") from exc
+    if hits:
+        ctx.deps.report("reviewing")
     for hit in hits:
         ctx.deps.record([hit.passage, *hit.neighbors])
     return [ToolSearchHit.model_validate(hit.model_dump()) for hit in hits]
@@ -94,7 +104,11 @@ async def read_chunk(
         chunk_id: The chunk UUID from an earlier tool result.
     """
     ctx.deps.require_seen(chunk_id)
-    passage = await ctx.deps.retriever.read_chunk(chunk_id)
+    ctx.deps.report("reviewing")
+    try:
+        passage = await ctx.deps.retriever.read_chunk(chunk_id)
+    except (SQLAlchemyError, ValueError) as exc:
+        raise RetrievalError("Passage lookup failed") from exc
     if passage is not None:
         ctx.deps.record([passage])
         return ToolPassage.model_validate(passage.model_dump())
@@ -111,6 +125,10 @@ async def read_surrounding_chunks(
         chunk_id: The chunk UUID anchoring the surrounding context.
     """
     ctx.deps.require_seen(chunk_id)
-    neighbors = await ctx.deps.retriever.read_surrounding_chunks(chunk_id)
+    ctx.deps.report("reviewing")
+    try:
+        neighbors = await ctx.deps.retriever.read_surrounding_chunks(chunk_id)
+    except (SQLAlchemyError, ValueError) as exc:
+        raise RetrievalError("Neighbor lookup failed") from exc
     ctx.deps.record(neighbors)
     return [ToolPassage.model_validate(passage.model_dump()) for passage in neighbors]

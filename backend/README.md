@@ -77,6 +77,6 @@ The default test suite runs locally. Run the opt-in check against the ingested c
 
 Apply the Alembic migrations to the target database before using the grounded chat backend. Revision `0003_commit_chat_citations` saves both messages and their verified citations in one transaction. Test the migration and chat flow on an isolated project before rolling it out. The answer model is configured with `OPENAI_CHAT_MODEL` and defaults to `gpt-5.4-mini`. It uses the existing OpenAI API key.
 
-Chat shows its waiting state while the agent searches and prepares the answer. The backend verifies the cited passages and saves the reply before sending text. The stream and saved history carry matching `data-citation` parts. The current UI displays numbered references in the answer text.
+Chat shows live progress while the agent reads the conversation, searches filings, reviews evidence, prepares the answer, and verifies citations. The backend saves the reply before sending answer text. The stream and saved history carry matching `data-citation` parts, and clicking a numbered reference opens the exact excerpt and its filing link. `data-turn-status` and `data-turn-error` are transient stream events and stay out of chat history.
 
 Run `uv run pytest` for local checks. Run `uv run pytest -m integration -s tests/chat/test_grounded_corpus.py` to send six acceptance questions to the configured OpenAI model and read evidence from the existing Supabase corpus. That suite exercises the agent without saving chat turns.

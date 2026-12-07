@@ -1,11 +1,12 @@
 import { DefaultChatTransport } from 'ai'
 
 import { ApiError } from '@/lib/api'
+import type { ChatMessage } from '@/lib/chat-message'
 import { env } from '@/lib/env'
 import { supabase } from '@/lib/supabase'
 
 export function createChatTransport() {
-  return new DefaultChatTransport({
+  return new DefaultChatTransport<ChatMessage>({
     api: `${env.apiBaseUrl}/chat/stream`,
     async prepareSendMessagesRequest({ id, messages, headers }) {
       const { data: { session }, error } = await supabase.auth.getSession()

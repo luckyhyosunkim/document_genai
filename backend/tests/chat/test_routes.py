@@ -160,8 +160,17 @@ def api(monkeypatch):
     monkeypatch.setattr(chats, "create_user_client", user_client)
     monkeypatch.setattr(chats, "create_service_role_client", service_client)
 
-    async def answer(question, history):
+    async def answer(question, history, report):
         database.agent_calls.append((question, history))
+        for stage in (
+            "preparing",
+            "searching",
+            "reviewing",
+            "reviewing",
+            "preparing",
+            "checking",
+        ):
+            report(stage)
         return [
             TextPart(type="text", text="Apple reported net sales. [1]"),
             CitationPart(
@@ -246,6 +255,19 @@ def test_stream_saved_history_and_replay(api):
     http, database = api
     streamed = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
     parts = events(streamed)
+    stages = [part for part in parts if part["type"] == "data-turn-status"]
+    assert all(part["transient"] for part in stages)
+    assert [part["data"]["stage"] for part in stages] == [
+        "reading",
+        "preparing",
+        "searching",
+        "reviewing",
+        "preparing",
+        "checking",
+        "saving",
+    ]
+    assert parts[: len(stages)] == stages
+    parts = parts[len(stages) :]
     assert streamed.headers["x-vercel-ai-ui-message-stream"] == "v1"
     assert streamed.text.endswith("data: [DONE]\n\n")
     assert [part["type"] for part in parts] == [
@@ -281,22 +303,28 @@ def test_failed_write_has_no_success_event(api):
     http, database = api
     database.fail_commit = True
     response = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
-    kinds = [part["type"] for part in events(response)]
-    assert kinds == ["error"]
+    parts = [part for part in events(response) if part["type"] != "data-turn-status"]
+    assert parts[0]["data"]["code"] == "save_unconfirmed"
+    assert [part["type"] for part in parts] == ["data-turn-error", "error"]
     assert not database.rows
 
 
-def test_grounding_failure_does_not_stream_or_save_a_reply(api, monkeypatch):
+@pytest.mark.parametrize("code", ["grounding_failed", "retrieval_failed"])
+def test_generation_failure_does_not_stream_or_save_a_reply(api, monkeypatch, code):
     from app.chat import orchestrator
+    from app.chat.progress import RetrievalError
     from app.grounding.validator import GroundingError
 
     async def fail(*args):
-        raise GroundingError("Unverified private candidate text")
+        error = GroundingError if code == "grounding_failed" else RetrievalError
+        raise error("Unverified private candidate text")
 
     monkeypatch.setattr(orchestrator, "answer_question", fail)
     http, database = api
     response = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
-    assert [event["type"] for event in events(response)] == ["error"]
+    parts = [part for part in events(response) if part["type"] != "data-turn-status"]
+    assert parts[0]["data"]["code"] == code
+    assert [part["type"] for part in parts] == ["data-turn-error", "error"]
     assert "Unverified private candidate text" not in response.text
     assert database.commits == 0
 
@@ -332,7 +360,10 @@ def test_streams_the_winning_committed_reply_after_a_race(api):
         "parts": [{"type": "text", "text": "Reply from the first commit"}],
     }
     response = http.post("/chat/stream", headers=HEADERS, json=STREAM_BODY)
-    assert events(response)[0]["messageId"] == "racing-reply"
+    assert (
+        next(part for part in events(response) if part["type"] == "start")["messageId"]
+        == "racing-reply"
+    )
     assert "Reply from the first commit" in response.text
     assert "Apple reported" not in response.text
 

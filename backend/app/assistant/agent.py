@@ -3,13 +3,16 @@ import json
 from pathlib import Path
 
 from pydantic_ai import Agent, ModelRetry, RunContext
-from pydantic_ai.models import Model
+from pydantic_ai.capabilities import Hooks
+from pydantic_ai.models import Model, ModelRequestContext
 from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.usage import UsageLimits
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.assistant.outputs import GroundedAnswer
 from app.assistant.retrieval_tools import DocumentAgentDeps, retrieval_tools
+from app.chat.progress import ReportProgress, RetrievalError, ignore_progress
 from app.chat.schemas import (
     CitationData,
     CitationPart,
@@ -30,6 +33,15 @@ REFUSALS = {
 
 
 def build_agent(model: Model) -> Agent[DocumentAgentDeps, GroundedAnswer]:
+    hooks = Hooks()
+
+    @hooks.on.before_model_request
+    async def report_preparation(
+        ctx: RunContext[DocumentAgentDeps], request: ModelRequestContext
+    ) -> ModelRequestContext:
+        ctx.deps.report("preparing")
+        return request
+
     agent = Agent(
         model,
         deps_type=DocumentAgentDeps,
@@ -37,12 +49,15 @@ def build_agent(model: Model) -> Agent[DocumentAgentDeps, GroundedAnswer]:
         instructions=INSTRUCTIONS,
         toolsets=[retrieval_tools],
         retries=1,
+        capabilities=[hooks],
     )
 
     @agent.output_validator
-    def validate(
+    async def validate(
         ctx: RunContext[DocumentAgentDeps], answer: GroundedAnswer
     ) -> GroundedAnswer:
+        if answer.claims:
+            ctx.deps.report("checking")
         try:
             resolve_citations(answer, ctx.deps.evidence)
         except GroundingError as exc:
@@ -116,17 +131,23 @@ async def run_answer(
     return render_answer(result.output, deps)
 
 
-async def answer_question(question: str, history: list[UIMessage]) -> list[MessagePart]:
+async def answer_question(
+    question: str, history: list[UIMessage], report: ReportProgress = ignore_progress
+) -> list[MessagePart]:
     async with open_retriever() as retriever:
         model = OpenAIResponsesModel(
             settings.openai_chat_model,
             provider=OpenAIProvider(openai_client=retriever.client),
             settings=OpenAIResponsesModelSettings(openai_store=False),
         )
+        try:
+            coverage = await retriever.available_filings()
+        except SQLAlchemyError as exc:
+            raise RetrievalError("Filing inventory unavailable") from exc
         return await run_answer(
             build_agent(model),
-            DocumentAgentDeps(retriever),
+            DocumentAgentDeps(retriever, report=report),
             question,
             history,
-            coverage=await retriever.available_filings(),
+            coverage=coverage,
         )

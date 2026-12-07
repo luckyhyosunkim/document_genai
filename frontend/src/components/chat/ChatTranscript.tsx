@@ -1,7 +1,22 @@
 import { useEffect, useRef } from 'react'
-import type { UIMessage } from 'ai'
+import { ChatCitation } from '@/components/chat/ChatCitation'
+import { Button } from '@/components/ui/button'
+import type { ChatMessage } from '@/lib/chat-message'
 
-export function ChatTranscript({ messages }: { messages: UIMessage[] }) {
+const example = 'What were Apple’s iPhone and Services net sales in fiscal 2025?'
+
+function messageContent(message: ChatMessage) {
+  const text = message.parts.map((part) => part.type === 'text' ? part.text : '').join('')
+  const citations = new Map(message.parts.flatMap((part) => part.type === 'data-citation'
+    ? [[part.data.number, part.data] as const] : []))
+  if (message.role !== 'assistant' || citations.size === 0) return text
+  return text.split(/(\[\d+\])/).map((segment, index) => {
+    const citation = index % 2 === 1 ? citations.get(Number(segment.slice(1, -1))) : undefined
+    return citation ? <ChatCitation key={index} citation={citation} /> : segment
+  })
+}
+
+export function ChatTranscript({ messages, onExample }: { messages: ChatMessage[]; onExample: (text: string) => void }) {
   const container = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
 
@@ -21,9 +36,12 @@ export function ChatTranscript({ messages }: { messages: UIMessage[] }) {
       }}
     >
       {messages.length === 0 ? (
-        <p className="mx-auto max-w-3xl px-4 py-8 text-sm text-muted-foreground md:px-6">
-          Send a message to start this conversation.
-        </p>
+        <div className="mx-auto max-w-3xl space-y-3 px-4 py-8 md:px-6">
+          <p className="text-sm text-muted-foreground">Ask a question about the SEC filings or try an example.</p>
+          <Button type="button" variant="outline" className="h-auto max-w-full justify-start py-2 text-left whitespace-normal" onClick={() => onExample(example)}>
+            {example}
+          </Button>
+        </div>
       ) : (
         <ol className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-6">
           {messages.map((message) => (
@@ -33,7 +51,7 @@ export function ChatTranscript({ messages }: { messages: UIMessage[] }) {
                   {message.role === 'user' ? 'You' : 'Assistant'}
                 </h2>
                 <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {message.parts.map((part) => part.type === 'text' ? part.text : '').join('')}
+                  {messageContent(message)}
                 </p>
               </article>
             </li>

@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
-import type { UIMessage } from 'ai'
 import { Link } from 'react-router-dom'
 
 import { ChatConversation } from '@/components/chat/ChatConversation'
 import { ChatFailure } from '@/components/chat/ChatFailure'
 import { ApiError } from '@/lib/api'
 import { chatApi } from '@/lib/chat-api'
+import type { ChatMessage } from '@/lib/chat-message'
 
 export function ChatThread({ threadId, title, onSaved }: {
   threadId: string
   title: string
   onSaved: () => void
 }) {
-  const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(null)
+  const [initialMessages, setInitialMessages] = useState<ChatMessage[] | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
   const unavailable = error instanceof ApiError && (error.status === 403 || error.status === 404)

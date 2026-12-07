@@ -160,12 +160,11 @@ Goal: grounded answers with enforced citations — the core product contract.
 
 Goal: analysts can verify every claim in one click — this is what makes the product usable.
 
-- [ ] Citation chips/links on assistant messages (company, filing type, date, page/section)
-- [ ] Source passage panel — show underlying excerpt for selected citation
-- [ ] Empty states (no threads, no corpus match)
-- [ ] Error states (auth expired, retrieval failure, grounding failure, network/CORS)
-- [ ] Loading/streaming status during assistant run
-- [ ] Verify: click a citation → see the exact passage from the filing
+- [x] Inline citation buttons on assistant messages open the source panel with filing metadata and the exact excerpt
+- [x] Empty states cover new conversations and insufficient evidence
+- [x] Chat handles expired authentication, retrieval and verification failures, network failures, and unconfirmed saves
+- [x] Show live stages during the assistant run and clear them when the request ends
+- [x] Verify progress, citation access, keyboard navigation, narrow viewports, history reload, and retries in isolated Chrome
 
 ---
 

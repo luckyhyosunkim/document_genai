@@ -96,15 +96,18 @@ def test_agent_retries_bad_evidence_and_renders_server_metadata(invalid):
             parts=[ToolCallPart(info.output_tools[0].name, next(outputs))]
         )
 
+    stages = []
     answer, citation = asyncio.run(
         run_answer(
             build_agent(FunctionModel(model)),
-            DocumentAgentDeps(retriever),
+            DocumentAgentDeps(retriever, report=stages.append),
             "What were sales?",
             [],
         )
     )
     assert answer.text.endswith("[1]")
+    assert stages[:4] == ["preparing", "searching", "reviewing", "preparing"]
+    assert stages[-1] == "checking"
     assert citation.data.chunk_id == PASSAGE.chunk_id
     assert citation.data.quote == PASSAGE.content.splitlines()[1]
     assert citation.data.source_url == PASSAGE.source_url

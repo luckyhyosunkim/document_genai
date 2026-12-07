@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useChat } from '@ai-sdk/react'
-import { generateId, type UIMessage } from 'ai'
+import { generateId } from 'ai'
 
 import { ChatComposer } from '@/components/chat/ChatComposer'
 import { ChatFailure } from '@/components/chat/ChatFailure'
 import { ChatTranscript } from '@/components/chat/ChatTranscript'
 import { chatApi } from '@/lib/chat-api'
+import { turnErrors, turnStages, type ChatMessage, type TurnError, type TurnStage } from '@/lib/chat-message'
 import { createChatTransport } from '@/lib/chat-transport'
 
 interface SubmittedMessage {
@@ -15,12 +16,14 @@ interface SubmittedMessage {
 
 export function ChatConversation({ threadId, initialMessages, onSaved }: {
   threadId: string
-  initialMessages: UIMessage[]
+  initialMessages: ChatMessage[]
   onSaved: () => void
 }) {
   const [transport] = useState(createChatTransport)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<TurnStage | null>(null)
+  const [failureCode, setFailureCode] = useState<TurnError | null>(null)
   const [failure, setFailure] = useState<unknown>(null)
   const [unconfirmed, setUnconfirmed] = useState<SubmittedMessage | null>(null)
   const retry = useRef<SubmittedMessage | null>(null)
@@ -29,10 +32,15 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
   const receivedFinish = useRef(false)
   const streamError = useRef<unknown>(null)
 
-  const { messages, sendMessage, status, stop, setMessages, clearError } = useChat({
+  const { messages, sendMessage, status, stop, setMessages, clearError } = useChat<ChatMessage>({
     id: threadId,
     messages: initialMessages,
     transport,
+    onData(part) {
+      if (!active.current || !sending.current) return
+      if (part.type === 'data-turn-status') setStage(part.data.stage)
+      if (part.type === 'data-turn-error') setFailureCode(part.data.code)
+    },
     onFinish({ isAbort, isDisconnect, isError, finishReason }) {
       receivedFinish.current = !isAbort && !isDisconnect && !isError && finishReason === 'stop'
     },
@@ -60,6 +68,7 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
     const part = prior?.parts[0]
     if (prior?.parts.length === 1 && part?.type === 'text' && part.text === message.text) {
       setFailure(null)
+      setFailureCode(null)
       onSaved()
       return
     }
@@ -94,6 +103,8 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
     streamError.current = null
     setDraft('')
     setFailure(null)
+    setFailureCode(null)
+    setStage(null)
     setBusy(true)
 
     try {
@@ -108,6 +119,7 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
       }
 
       if (!active.current) return
+      setStage(null)
       if (receivedFinish.current) {
         onSaved()
         return
@@ -122,23 +134,27 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
       }
     } finally {
       sending.current = false
-      if (active.current) setBusy(false)
+      if (active.current) {
+        setStage(null)
+        setBusy(false)
+      }
     }
   }
 
-  const streamStatus = status === 'submitted' ? 'Waiting for reply…'
-    : status === 'streaming' ? 'Assistant is replying…'
-    : busy && unconfirmed ? 'Checking saved history…'
-    : ''
+  const streamStatus = busy && unconfirmed ? 'Checking saved history…'
+    : stage ? turnStages[stage]
+      : status === 'submitted' ? 'Starting your request…'
+        : status === 'streaming' ? 'Receiving the saved reply…' : ''
 
   return (
     <>
-      <ChatTranscript messages={messages} />
+      <ChatTranscript messages={messages} onExample={setDraft} />
       {failure != null && (
         <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
           <ChatFailure
             error={failure}
-            fallback={unconfirmed ? 'Could not check whether your message was saved.' : 'Your message was not saved. You can send it again.'}
+            fallback={unconfirmed ? 'Could not check whether your message was saved.'
+              : failureCode ? turnErrors[failureCode] : 'Your message was not saved. You can send it again.'}
             retry={unconfirmed && !busy ? checkHistory : undefined}
             retryLabel="Check history"
           />
