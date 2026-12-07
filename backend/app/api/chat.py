@@ -8,7 +8,13 @@ from fastapi.security import HTTPAuthorizationCredentials
 from supabase_auth.types import User
 
 from app.auth.dependencies import bearer_scheme, get_current_user
-from app.chat.schemas import MessageHistory, StreamRequest, ThreadCreate, ThreadSummary
+from app.chat.schemas import (
+    CitationContext,
+    MessageHistory,
+    StreamRequest,
+    ThreadCreate,
+    ThreadSummary,
+)
 from app.chat.stream import STREAM_HEADER, stream_reply
 from app.database import chats
 
@@ -38,6 +44,18 @@ async def create_thread(
 ) -> ThreadSummary:
     return await chats.create_thread(
         credentials.credentials, UUID(user.id), body.title or None
+    )
+
+
+@router.get("/citations/{chunk_id}")
+async def citation_context(
+    chunk_id: UUID,
+    _user: CurrentUser,
+    document_id: Annotated[UUID, Query()],
+    quote: Annotated[str, Query(min_length=8, max_length=2000)],
+) -> CitationContext:
+    return CitationContext(
+        table=await chats.citation_table(document_id, chunk_id, quote)
     )
 
 

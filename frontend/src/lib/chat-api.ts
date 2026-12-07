@@ -1,5 +1,5 @@
 import { api } from '@/lib/api'
-import type { ChatMessage } from '@/lib/chat-message'
+import type { ChatMessage, CitationTable } from '@/lib/chat-message'
 
 export interface ChatThread {
   id: string
@@ -21,4 +21,8 @@ export const chatApi = {
   history: (threadId: string) => api.get<{ messages: ChatMessage[] }>(
     `/chat/threads/${encodeURIComponent(threadId)}/messages`,
   ),
+  citationTable: (documentId: string, chunkId: string, quote: string) => {
+    const query = new URLSearchParams({ document_id: documentId, quote })
+    return api.get<{ table: CitationTable | null }>(`/chat/citations/${encodeURIComponent(chunkId)}?${query}`)
+  },
 }

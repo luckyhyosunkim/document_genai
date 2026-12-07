@@ -21,6 +21,7 @@ from app.chat.schemas import (
     UIMessage,
 )
 from app.config import settings
+from app.grounding.tables import citation_table
 from app.grounding.validator import GroundingError, resolve_citations
 from app.retrieval.retriever import open_retriever
 
@@ -77,7 +78,9 @@ def render_answer(answer: GroundedAnswer, deps: DocumentAgentDeps) -> list[Messa
         answer.claims, resolve_citations(answer, deps.evidence), strict=True
     ):
         references = []
-        for passage, quote in sources:
+        for evidence_quote, (passage, quote) in zip(
+            claim.citations, sources, strict=True
+        ):
             key = (str(passage.chunk_id), quote)
             if key not in citations:
                 number = len(citations) + 1
@@ -97,11 +100,12 @@ def render_answer(answer: GroundedAnswer, deps: DocumentAgentDeps) -> list[Messa
                         section=passage.section,
                         pages=passage.pages,
                         quote=quote,
+                        table=citation_table(passage.content, evidence_quote.line),
                     ),
                 )
             references.append(f"[{citations[key].data.number}]")
-        text.append(f"{claim.text} {' '.join(dict.fromkeys(references))}")
-    return [TextPart(type="text", text="\n\n".join(text)), *citations.values()]
+        text.append(f"{claim.text}\n{' '.join(dict.fromkeys(references))}")
+    return [TextPart(type="text", text="\n".join(text)), *citations.values()]
 
 
 async def run_answer(

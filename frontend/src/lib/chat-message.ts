@@ -1,5 +1,11 @@
 import type { UIMessage } from 'ai'
 
+export type CitationTable = {
+  headers: string[]
+  rows: string[][]
+  citedRow: number | null
+}
+
 export type Citation = {
   number: number
   chunkId: string
@@ -14,6 +20,7 @@ export type Citation = {
   section: string | null
   pages: number[]
   quote: string
+  table?: CitationTable | null
 }
 
 export const turnStages = {

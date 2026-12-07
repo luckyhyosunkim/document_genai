@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ChatCitation } from '@/components/chat/ChatCitation'
+import { MarkdownContent } from '@/components/chat/MarkdownContent'
 import { Button } from '@/components/ui/button'
 import type { ChatMessage } from '@/lib/chat-message'
 
@@ -8,17 +8,6 @@ const examples = [
   'How did Google Cloud revenue change in fiscal 2024?',
   'What supply constraints did NVIDIA report?',
 ]
-
-function messageContent(message: ChatMessage) {
-  const text = message.parts.map((part) => part.type === 'text' ? part.text : '').join('')
-  const citations = new Map(message.parts.flatMap((part) => part.type === 'data-citation'
-    ? [[part.data.number, part.data] as const] : []))
-  if (message.role !== 'assistant' || citations.size === 0) return text
-  return text.split(/(\[\d+\])/).map((segment, index) => {
-    const citation = index % 2 === 1 ? citations.get(Number(segment.slice(1, -1))) : undefined
-    return citation ? <ChatCitation key={index} citation={citation} /> : segment
-  })
-}
 
 export function ChatTranscript({ messages, onExample }: { messages: ChatMessage[]; onExample: (text: string) => void }) {
   const container = useRef<HTMLDivElement>(null)
@@ -56,18 +45,20 @@ export function ChatTranscript({ messages, onExample }: { messages: ChatMessage[
         </div>
       ) : (
         <ol className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-6">
-          {messages.map((message) => (
-            <li key={message.id} className={message.role === 'user' ? 'flex justify-end' : ''}>
+          {messages.map((message) => {
+            const text = message.parts.map((part) => part.type === 'text' ? part.text : '').join('')
+            const citations = message.role === 'assistant' ? message.parts.flatMap((part) => part.type === 'data-citation' ? [part.data] : []) : []
+            return (
+              <li key={message.id} className={message.role === 'user' ? 'flex justify-end' : ''}>
               <article className={message.role === 'user' ? 'max-w-[85%] rounded-2xl bg-muted px-4 py-3 sm:max-w-[75%]' : 'max-w-full px-1 py-3'}>
                 <h2 className="mb-1 text-xs font-semibold text-muted-foreground">
                   {message.role === 'user' ? 'You' : 'Assistant'}
                 </h2>
-                <p className="text-sm leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {messageContent(message)}
-                </p>
+                <MarkdownContent text={text} citations={citations} />
               </article>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ol>
       )}
     </div>

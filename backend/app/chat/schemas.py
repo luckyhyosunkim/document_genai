@@ -26,6 +26,16 @@ class TextPart(BaseModel):
     text: str
 
 
+class CitationTable(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel, validate_by_name=True, serialize_by_alias=True
+    )
+
+    headers: list[str] = Field(min_length=2)
+    rows: list[list[str]] = Field(min_length=1)
+    cited_row: int | None = Field(default=None, serialization_alias="citedRow")
+
+
 class CitationData(BaseModel):
     model_config = ConfigDict(
         alias_generator=to_camel, validate_by_name=True, serialize_by_alias=True
@@ -44,6 +54,7 @@ class CitationData(BaseModel):
     section: str | None
     pages: list[int]
     quote: str
+    table: CitationTable | None = None
 
 
 class CitationPart(BaseModel):
@@ -77,6 +88,10 @@ class UIMessage(BaseModel):
 
 class MessageHistory(BaseModel):
     messages: list[UIMessage]
+
+
+class CitationContext(BaseModel):
+    table: CitationTable | None
 
 
 class StreamRequest(BaseModel):

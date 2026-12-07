@@ -8,8 +8,9 @@ from httpx import RequestError
 from postgrest import AsyncPostgrestClient
 from supabase import PostgrestAPIError
 
-from app.chat.schemas import TextPart, ThreadSummary, UIMessage
+from app.chat.schemas import CitationTable, TextPart, ThreadSummary, UIMessage
 from app.database.supabase import create_service_role_client, create_user_client
+from app.grounding.tables import table_for_quote
 
 THREAD_COLUMNS = "id,title,created_at,updated_at"
 MESSAGE_COLUMNS = "id,position,role,content,message_json"
@@ -63,6 +64,33 @@ async def list_threads(
             )
         response = await query.limit(limit).execute()
     return [ThreadSummary.model_validate(row) for row in response.data]
+
+
+async def citation_table(
+    document_id: UUID, chunk_id: UUID, quote: str
+) -> CitationTable | None:
+    async with _database() as db:
+        document = await (
+            db.from_("source_documents")
+            .select("markdown")
+            .eq("id", str(document_id))
+            .limit(1)
+            .execute()
+        )
+        if document.data:
+            table = table_for_quote(document.data[0]["markdown"], quote)
+            if table is not None:
+                return table
+        chunk = await (
+            db.from_("document_chunks")
+            .select("content")
+            .eq("id", str(chunk_id))
+            .limit(1)
+            .execute()
+        )
+    if not chunk.data:
+        return None
+    return table_for_quote(chunk.data[0]["content"], quote)
 
 
 async def create_thread(token: str, owner: UUID, title: str | None) -> ThreadSummary:
