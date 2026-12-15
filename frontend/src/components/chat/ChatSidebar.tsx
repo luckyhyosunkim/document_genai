@@ -106,18 +106,18 @@ export function ChatSidebar({ threads, loading, hasMore, loadingMore, listError,
                     </form>
                   ) : (
                     <>
-                      <SidebarMenuButton className="pr-16" isActive={location.pathname === `/chat/${thread.id}`} render={<NavLink to={`/chat/${thread.id}`} />} tooltip={thread.title ?? 'Untitled chat'}>
+                      <SidebarMenuButton className="group-has-data-[sidebar=menu-action]/menu-item:pr-16" isActive={location.pathname === `/chat/${thread.id}`} render={<NavLink to={`/chat/${thread.id}`} />} tooltip={thread.title ?? 'Untitled chat'}>
                         <MessagesSquare aria-hidden />
-                        <span>{thread.title ?? 'Untitled chat'}</span>
+                        <span className="min-w-0 truncate">{thread.title ?? 'Untitled chat'}</span>
+                        <div data-sidebar="menu-action" className="absolute right-1 top-1 flex items-center gap-0.5 group-data-[collapsible=icon]:hidden">
+                          <Button type="button" variant="ghost" size="icon-xs" className="cursor-pointer hover:bg-primary/15 hover:text-primary focus-visible:bg-primary/15 focus-visible:text-primary dark:hover:bg-primary/20" aria-label={`Edit ${thread.title ?? 'Untitled chat'}`} onClick={() => { setActionError(null); setDraftTitle(thread.title ?? ''); setEditingId(thread.id) }}>
+                            <Pencil aria-hidden />
+                          </Button>
+                          <Button type="button" variant="ghost" size="icon-xs" className="cursor-pointer hover:bg-destructive/15 hover:text-destructive focus-visible:bg-destructive/15 focus-visible:text-destructive dark:hover:bg-destructive/20" aria-label={`Delete ${thread.title ?? 'Untitled chat'}`} disabled={deletingId === thread.id} onClick={() => void removeThread(thread.id, thread.title ?? 'Untitled chat')}>
+                            <Trash2 aria-hidden />
+                          </Button>
+                        </div>
                       </SidebarMenuButton>
-                      <div data-sidebar="menu-action" className="absolute right-1 top-1 flex items-center gap-0.5 group-data-[collapsible=icon]:hidden">
-                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Edit ${thread.title ?? 'Untitled chat'}`} onClick={() => { setActionError(null); setDraftTitle(thread.title ?? ''); setEditingId(thread.id) }}>
-                          <Pencil aria-hidden />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Delete ${thread.title ?? 'Untitled chat'}`} disabled={deletingId === thread.id} onClick={() => void removeThread(thread.id, thread.title ?? 'Untitled chat')}>
-                          <Trash2 aria-hidden />
-                        </Button>
-                      </div>
                     </>
                   )}
                 </SidebarMenuItem>
