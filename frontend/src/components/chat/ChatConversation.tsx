@@ -4,6 +4,7 @@ import { generateId } from 'ai'
 
 import { ChatComposer } from '@/components/chat/ChatComposer'
 import { ChatFailure } from '@/components/chat/ChatFailure'
+import { ChatLoading } from '@/components/chat/ChatLoading'
 import { ChatTranscript } from '@/components/chat/ChatTranscript'
 import { chatApi } from '@/lib/chat-api'
 import { turnErrors, turnStages, type ChatMessage, type TurnError, type TurnStage } from '@/lib/chat-message'
@@ -141,14 +142,20 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
     }
   }
 
-  const streamStatus = busy && unconfirmed ? 'Checking saved history…'
+  const loadingStatus = unconfirmed ? 'Checking saved history…'
     : stage ? turnStages[stage]
-      : status === 'submitted' ? 'Starting your request…'
-        : status === 'streaming' ? 'Receiving the saved reply…' : ''
+      : status === 'streaming' ? 'Receiving the saved reply…' : 'Starting your request…'
 
   return (
     <>
-      <ChatTranscript messages={messages} onExample={setDraft} />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <ChatTranscript messages={messages} onExample={setDraft} />
+        {busy && (
+          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-4">
+            <ChatLoading label={loadingStatus} />
+          </div>
+        )}
+      </div>
       {failure != null && (
         <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
           <ChatFailure
@@ -160,7 +167,7 @@ export function ChatConversation({ threadId, initialMessages, onSaved }: {
           />
         </div>
       )}
-      <ChatComposer draft={draft} busy={busy} blocked={unconfirmed !== null} status={streamStatus} setDraft={setDraft} submit={submit} stop={() => void stop()} />
+      <ChatComposer draft={draft} busy={busy} blocked={unconfirmed !== null} setDraft={setDraft} submit={submit} stop={() => void stop()} />
     </>
   )
 }

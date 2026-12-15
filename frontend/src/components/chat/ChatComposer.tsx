@@ -3,11 +3,10 @@ import { ArrowUp, Square } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
-export function ChatComposer({ draft, busy, blocked, status, setDraft, submit, stop }: {
+export function ChatComposer({ draft, busy, blocked, setDraft, submit, stop }: {
   draft: string
   busy: boolean
   blocked: boolean
-  status: string
   setDraft: (draft: string) => void
   submit: () => void
   stop: () => void
@@ -18,7 +17,7 @@ export function ChatComposer({ draft, busy, blocked, status, setDraft, submit, s
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl space-y-2 px-4 pt-2 pb-4 md:px-6">
+    <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl px-4 pt-2 pb-4 md:px-6">
       <label className="sr-only" htmlFor="chat-message">Message</label>
       <div className="flex items-end gap-2 rounded-xl border bg-card p-2 focus-within:ring-2 focus-within:ring-ring/40">
         <textarea
@@ -37,7 +36,6 @@ export function ChatComposer({ draft, busy, blocked, status, setDraft, submit, s
           <span className="hidden sm:inline">{busy ? 'Stop' : 'Send'}</span>
         </Button>
       </div>
-      <p role="status" aria-live="polite" className="min-h-5 text-xs text-muted-foreground">{status}</p>
     </form>
   )
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { ChatConversation } from '@/components/chat/ChatConversation'
 import { ChatFailure } from '@/components/chat/ChatFailure'
+import { ChatLoading } from '@/components/chat/ChatLoading'
 import { ApiError } from '@/lib/api'
 import { chatApi } from '@/lib/chat-api'
 import type { ChatMessage } from '@/lib/chat-message'
@@ -42,7 +43,9 @@ export function ChatThread({ threadId, title, onSaved }: {
           <Link to="/chat" className="text-sm font-medium underline underline-offset-4">Back to conversations</Link>
         </div>
       ) : initialMessages === null ? (
-        <p className="px-4 py-6 text-sm text-muted-foreground md:px-6" role="status">Loading messages…</p>
+        <div className="grid flex-1 place-items-center p-4">
+          <ChatLoading label="Loading messages…" />
+        </div>
       ) : (
         <ChatConversation threadId={threadId} initialMessages={initialMessages} onSaved={onSaved} />
       )}

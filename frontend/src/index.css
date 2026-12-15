@@ -92,6 +92,15 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@theme {
+  --animate-loading-bar: loading-bar 1.3s ease-in-out infinite;
+
+  @keyframes loading-bar {
+    from { translate: -200% 0; }
+    to { translate: 200% 0; }
+  }
+}
+
 .dark {
   --background: oklch(0.18 0.012 245);
   --foreground: oklch(0.95 0.008 80);
