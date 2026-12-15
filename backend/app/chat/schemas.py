@@ -40,6 +40,11 @@ class CitationTable(BaseModel):
     headers: list[str] = Field(min_length=2)
     rows: list[list[str]] = Field(min_length=1)
     cited_row: int | None = Field(default=None, serialization_alias="citedRow")
+    title: str | None = None
+    groups: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    units: list[list[str]] = Field(default_factory=list)
+    statuses: list[list[str]] = Field(default_factory=list)
 
 
 class CitationData(BaseModel):
@@ -61,6 +66,10 @@ class CitationData(BaseModel):
     pages: list[int]
     quote: str
     table: CitationTable | None = None
+    revision_id: UUID | None = None
+    table_id: UUID | None = None
+    row_id: int | None = None
+    columns: list[int] = Field(default_factory=list)
 
 
 class CitationPart(BaseModel):

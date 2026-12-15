@@ -89,21 +89,22 @@ In Supabase Auth, enable **Confirm email** for the Email provider. Set **Site UR
 
 ### Migrate and ingest
 
-Deploy the backend first and confirm the pre-deploy command reached Alembic head. Then run the one-time corpus import from a local checkout containing the tracked `data/markdown/` files and the same revision deployed to Railway. In that checkout, supply the production backend variables from the table in a gitignored `backend/.env` and use a network that can reach its direct Postgres endpoint. [Ingestion commands and resume behavior](backend/README.md#sec-filing-ingestion)
+Deploy the upgraded backend and confirm that its pre-deploy command reached Alembic head. Build the corpus from a checkout with the matching SEC downloads and Docling exports. Configure that checkout with the production backend variables in the gitignored `backend/.env` and use a network that can reach the database. [Structured ingestion and rollback](backend/README.md#structured-sec-filing-ingestion)
 
 ```bash
 cd backend
 uv run --locked alembic current --check-heads
 ```
 
-After the migration check passes, preview the import and review the estimate before writing.
+After the migration check passes, build the artifacts and review the manifest before staging. Activate the staged revision after verification.
 
 ```bash
-uv run --locked --extra ingest python -m ingest --dry-run
-uv run --locked --extra ingest python -m ingest --write
+uv run --locked --extra ingest python -m ingest.sec build
+uv run --locked --extra ingest python -m ingest.sec stage
+uv run --locked --extra ingest python -m ingest.sec activate
 ```
 
-On a later corpus update, rerun the importer against the same database and embedding model.
+On a later corpus update, repeat the same sequence. Search keeps using the active revision until activation.
 
 ### Verify the deployed URLs
 

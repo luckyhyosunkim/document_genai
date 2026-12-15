@@ -108,7 +108,7 @@ def stored_chunks(
         return {}
     rows = connection.execute(
         select(CHUNKS.c.chunk_index, CHUNKS.c.token_count, CHUNKS.c.metadata).where(
-            CHUNKS.c.document_id == document_id
+            CHUNKS.c.document_id == document_id, CHUNKS.c.revision_id.is_(None)
         )
     )
     return {index: (tokens, metadata) for index, tokens, metadata in rows}
@@ -189,7 +189,11 @@ def verify_smoke_chunk(
             CHUNKS.c.metadata,
             func.vector_dims(CHUNKS.c.embedding),
             CHUNKS.c.search_vector.bool_op("@@")(query),
-        ).where(CHUNKS.c.document_id == document_id, CHUNKS.c.chunk_index == index)
+        ).where(
+            CHUNKS.c.document_id == document_id,
+            CHUNKS.c.chunk_index == index,
+            CHUNKS.c.revision_id.is_(None),
+        )
     ).one()
     passage = prepared.passages[index]
     if actual != (

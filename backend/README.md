@@ -31,9 +31,31 @@ Alternative: `uv run python app/main.py`
 | Lint                  | `uv run ruff check .`               |
 | Tests                 | `uv run --extra ingest pytest`      |
 | DB migrations         | `uv run alembic upgrade head`       |
-| Preview SEC ingestion | `uv run --extra ingest python -m ingest --dry-run` |
+| Build structured SEC corpus | `uv run --locked --extra ingest python -m ingest.sec build` |
 
-### SEC filing ingestion
+### Structured SEC filing ingestion
+
+From `backend/`, build the corpus from `../data/downloads/` and the matching
+Docling exports in `../data/markdown/`. The build writes a revision manifest,
+structured data and readable Markdown under `../data/structured/`. It also
+reports tables that require review. See the [benchmark and coverage](benchmarks/sec/upgrade-results.md).
+
+```bash
+uv run --locked --extra ingest python -m ingest.sec build
+uv run --locked alembic upgrade head
+uv run --locked --extra ingest python -m ingest.sec stage
+uv run --locked --extra ingest python -m ingest.sec activate
+```
+
+Apply the migration before starting the upgraded backend. Upgrade every backend
+reader before staging, because older readers query all chunk revisions. Staging
+uses the configured OpenAI embeddings and resumes any interrupted revision.
+Activation checks completeness and switches the whole manifest in one transaction.
+Search uses the active revision. Saved citations continue to resolve archived
+chunks by ID. Use `uv run --locked --extra ingest python -m ingest.sec rollback`
+with the same manifest to reactivate the previous corpus when one exists.
+
+### Original Markdown ingestion
 
 Run these commands from `backend/`. The importer reads `../data/markdown/manifest.json`
 and uses Docling's hybrid chunker with a 700-token cap on the text sent for embedding.
@@ -58,7 +80,7 @@ remaining chunks. The importer resumes by chunk index and checks that existing
 rows match the current chunk plan. An incompatible chunk set stops the import
 before embeddings are requested. It requires a separate reindex.
 
-Env vars are read from `.env` via `app.config.settings` — do not call `os.getenv` in app code.
+Use the original importer for reproducing the Markdown baseline.
 
 More detail (Alembic init, Jupyter kernel, ingestion): [docs/guides/backend-setup.md](../docs/guides/backend-setup.md).
 

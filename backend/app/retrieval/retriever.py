@@ -25,6 +25,8 @@ from app.retrieval.queries import (
     CHUNKS,
     DOCUMENTS,
     FISCAL_YEAR,
+    FactFilter,
+    fact_filter,
     filing_filters,
     lexical_query,
     passage_query,
@@ -52,11 +54,22 @@ class SearchRequest(BaseModel):
     ticker: Ticker | None = None
     fiscal_year: FiscalYear | None = None
     limit: ResultLimit = 10
+    fact: FactFilter | None = None
+
+
+class RowReference(BaseModel):
+    row: int
+    columns: list[int]
 
 
 class Passage(BaseModel):
     chunk_id: UUID
     document_id: UUID
+    revision_id: UUID | None = None
+    table_id: UUID | None = None
+    line_refs: dict[str, RowReference] | None = None
+    source_table: dict | None = Field(default=None, exclude=True)
+    linked_facts: dict | None = Field(default=None, exclude=True)
     chunk_index: int
     content: str
     accession_number: str
@@ -146,7 +159,7 @@ class DocumentRetriever:
             select(DOCUMENTS.c.ticker, FISCAL_YEAR)
             .where(
                 select(CHUNKS.c.id)
-                .where(CHUNKS.c.document_id == DOCUMENTS.c.id)
+                .where(CHUNKS.c.document_id == DOCUMENTS.c.id, CHUNKS.c.active)
                 .exists()
             )
             .distinct()
@@ -175,6 +188,8 @@ class DocumentRetriever:
         self, request: SearchRequest, vector: list[float], keyword: str
     ) -> list[SearchHit]:
         filters = filing_filters(request.ticker, request.fiscal_year)
+        if request.fact is not None:
+            filters.append(fact_filter(request.fact))
         with self._reader() as connection:
             if not filters:
                 connection.execute(text("SET LOCAL hnsw.ef_search = 100"))

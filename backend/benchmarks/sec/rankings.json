@@ -1,0 +1,343 @@
+{
+  "model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "questions_sha256": "055988d4d819149b09b2ce8cc8e88cb24ebb84a5c3c3d4b88aaa68c98c95f66f",
+  "stored": {
+    "0000320193-21-000105": {
+      "chunks": 206,
+      "tokens": 121800
+    },
+    "0000320193-22-000108": {
+      "chunks": 205,
+      "tokens": 121668
+    },
+    "0000320193-23-000106": {
+      "chunks": 206,
+      "tokens": 121387
+    },
+    "0000320193-24-000123": {
+      "chunks": 203,
+      "tokens": 120085
+    },
+    "0000320193-25-000079": {
+      "chunks": 201,
+      "tokens": 118875
+    },
+    "0000950170-22-000796": {
+      "chunks": 271,
+      "tokens": 163449
+    },
+    "0000950170-23-001409": {
+      "chunks": 251,
+      "tokens": 149584
+    },
+    "0000950170-23-035122": {
+      "chunks": 272,
+      "tokens": 133362
+    },
+    "0000950170-24-087843": {
+      "chunks": 282,
+      "tokens": 138499
+    },
+    "0000950170-25-100235": {
+      "chunks": 251,
+      "tokens": 125206
+    },
+    "0001045810-21-000010": {
+      "chunks": 263,
+      "tokens": 160622
+    },
+    "0001045810-22-000036": {
+      "chunks": 274,
+      "tokens": 167787
+    },
+    "0001045810-23-000017": {
+      "chunks": 287,
+      "tokens": 174303
+    },
+    "0001045810-24-000029": {
+      "chunks": 282,
+      "tokens": 172477
+    },
+    "0001045810-25-000023": {
+      "chunks": 273,
+      "tokens": 166100
+    },
+    "0001564590-21-039151": {
+      "chunks": 272,
+      "tokens": 134843
+    },
+    "0001564590-22-026876": {
+      "chunks": 269,
+      "tokens": 133895
+    },
+    "0001628280-24-002390": {
+      "chunks": 387,
+      "tokens": 237346
+    },
+    "0001628280-25-003063": {
+      "chunks": 376,
+      "tokens": 228332
+    },
+    "0001628280-26-003952": {
+      "chunks": 304,
+      "tokens": 184621
+    },
+    "0001652044-22-000019": {
+      "chunks": 305,
+      "tokens": 186891
+    },
+    "0001652044-23-000016": {
+      "chunks": 296,
+      "tokens": 181312
+    },
+    "0001652044-24-000022": {
+      "chunks": 300,
+      "tokens": 185287
+    },
+    "0001652044-25-000014": {
+      "chunks": 313,
+      "tokens": 192509
+    },
+    "0001652044-26-000018": {
+      "chunks": 314,
+      "tokens": 194950
+    }
+  },
+  "results": {
+    "cloud": {
+      "indexes": [
+        261,
+        96,
+        83,
+        84,
+        263
+      ],
+      "matching_indexes_including_neighbors": [
+        82,
+        83,
+        261
+      ],
+      "sha256": "6c4167626542f9e09928772e20aeb67b03acef3f3484cfbfa33a4ae60683956f"
+    },
+    "cloud-driver": {
+      "indexes": [
+        84,
+        85,
+        75,
+        24,
+        33
+      ],
+      "matching_indexes_including_neighbors": [
+        84
+      ],
+      "sha256": "e0a32e520b8dad8425995bded77c50c18240dc4549e97572def40c03475582fb"
+    },
+    "mac": {
+      "indexes": [
+        60,
+        62,
+        61,
+        96,
+        97
+      ],
+      "matching_indexes_including_neighbors": [
+        61
+      ],
+      "sha256": "79417b847190701c65b20506e8106cea1988a63bc0f89612d423eb7610495a83"
+    },
+    "repurchase": {
+      "indexes": [
+        53,
+        55,
+        129,
+        54,
+        45
+      ],
+      "matching_indexes_including_neighbors": [
+        53
+      ],
+      "sha256": "2dee8a1d578be5e21729b4a385d3b49e50bed72c4e394b5e338bf98caf26db77"
+    },
+    "tax": {
+      "indexes": [
+        65,
+        114,
+        117,
+        77,
+        115
+      ],
+      "matching_indexes_including_neighbors": [
+        65,
+        76,
+        77,
+        115,
+        117
+      ],
+      "sha256": "ceb5b59c877d4ab4cfe625db389593e8545050e498a66daffba9ca15d5ab5d6d"
+    },
+    "ms-revenue": {
+      "indexes": [
+        92,
+        204,
+        82,
+        90,
+        227
+      ],
+      "matching_indexes_including_neighbors": [
+        91
+      ],
+      "sha256": "5b581d6f669430ed40d78f806fe61d01ccfe4c756f07b87f40cc5aab3b4d2523"
+    },
+    "ms-income": {
+      "indexes": [
+        92,
+        90,
+        227,
+        91,
+        93
+      ],
+      "matching_indexes_including_neighbors": [
+        91,
+        92,
+        227
+      ],
+      "sha256": "141ba2340553e144f4073ba6f8a54a459ab070c0c135fc6f6ab4e3681635b13c"
+    },
+    "auto": {
+      "indexes": [
+        84,
+        81,
+        91,
+        86,
+        146
+      ],
+      "matching_indexes_including_neighbors": [
+        81
+      ],
+      "sha256": "faa803fa1639464751c6fcfc2adda1ef3cdfcb6153fa7df30180d36d7ac5a412"
+    },
+    "eps": {
+      "indexes": [
+        127,
+        85,
+        156,
+        230,
+        178
+      ],
+      "matching_indexes_including_neighbors": [
+        84,
+        85,
+        127,
+        177
+      ],
+      "sha256": "9c9dfb35d2444289f4456462f8284edb9c9c953edc05a3d839f91e4082f38df6"
+    },
+    "assets": {
+      "indexes": [
+        130,
+        203,
+        131,
+        231,
+        178
+      ],
+      "matching_indexes_including_neighbors": [
+        131
+      ],
+      "sha256": "41fead2e051c68884b3db2db80f66d0f385118b7dcfa9278c502a0086d4c2359"
+    },
+    "cash": {
+      "indexes": [
+        156,
+        150,
+        100,
+        89,
+        151
+      ],
+      "matching_indexes_including_neighbors": [
+        152
+      ],
+      "sha256": "0aca5a5726f77c2b931f23b34e9e8f0b2e5fdd00069719334d3943278c670885"
+    },
+    "iphone25": {
+      "indexes": [
+        59,
+        60,
+        61,
+        96,
+        64
+      ],
+      "matching_indexes_including_neighbors": [
+        60
+      ],
+      "sha256": "44a0a1c1ada5285989cc003b1d696d9910e1be2542c1bd04626f33f52cfba7a6"
+    },
+    "cloud25": {
+      "indexes": [
+        84,
+        254,
+        77,
+        79,
+        145
+      ],
+      "matching_indexes_including_neighbors": [
+        77,
+        145
+      ],
+      "sha256": "b6eec31d54f562d42a963b1ffe9ed463e62f425f91b26b74e96a7c2486441259"
+    },
+    "goodwill25": {
+      "indexes": [
+        162,
+        161,
+        77,
+        159,
+        81
+      ],
+      "matching_indexes_including_neighbors": [
+        161
+      ],
+      "sha256": "ba301d160ac956259dfcd3863bae00aff7e4dec0222a5852fe70307fa9322de5"
+    },
+    "dc25": {
+      "indexes": [
+        21,
+        20,
+        89,
+        84,
+        226
+      ],
+      "matching_indexes_including_neighbors": [
+        226
+      ],
+      "sha256": "658ae11d211f3d6ff703cd55ed2f7e4d2bc1bc54236b7695b51536796e7acfb3"
+    },
+    "supply25": {
+      "indexes": [
+        39,
+        40,
+        84,
+        41,
+        90
+      ],
+      "matching_indexes_including_neighbors": [
+        40
+      ],
+      "sha256": "df77bc7241431272873f78a3c432817b3f9f48402b9a8d38e62deda27a0a2fb2"
+    },
+    "assets25": {
+      "indexes": [
+        113,
+        109,
+        114,
+        242,
+        160
+      ],
+      "matching_indexes_including_neighbors": [
+        114,
+        115
+      ],
+      "sha256": "a318d785a2ad438bd030d7e14c0d9ea208ca397c925c03c3fab5f496f06fb9f8"
+    }
+  }
+}

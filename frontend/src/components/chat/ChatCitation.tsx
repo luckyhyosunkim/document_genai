@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { FilingTable } from '@/components/chat/FilingTable'
 import { MarkdownContent } from '@/components/chat/MarkdownContent'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { chatApi } from '@/lib/chat-api'
@@ -26,9 +27,16 @@ export function ChatCitation({ citation }: { citation: Citation }) {
     if (!open || requested.current || !citation.quote.includes('|')) return
     requested.current = true
     setTableLoading(true)
-    void chatApi.citationTable(citation.documentId, citation.chunkId, citation.quote).then(
-      (result) => setTable(result.table),
-      () => setTableError(true),
+    setTableError(false)
+    void chatApi.citationTable(citation.documentId, citation.chunkId, citation.quote, citation.rowId).then(
+      (result) => {
+        setTable(result.table)
+        if (citation.tableId && !result.table) setTableError(true)
+      },
+      () => {
+        requested.current = false
+        setTableError(true)
+      },
     ).finally(() => setTableLoading(false))
   }
 
@@ -45,38 +53,22 @@ export function ChatCitation({ citation }: { citation: Citation }) {
       }>
         [{citation.number}]
       </SheetTrigger>
-      <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
+      <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
         <SheetHeader className="pr-12">
           <SheetTitle>{citation.ticker} · Form {citation.form}</SheetTitle>
           <SheetDescription>
             Fiscal {citation.fiscalYear} · Filed <time dateTime={citation.filingDate}>{filingDate.format(new Date(citation.filingDate))}</time>
           </SheetDescription>
         </SheetHeader>
-        <div className="space-y-5 px-5 pb-6">
+        <div className="min-w-0 space-y-5 px-5 pb-6">
           {location && <p className="text-sm font-medium text-muted-foreground">{location}</p>}
           {table ? (
-            <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full border-collapse text-left text-sm">
-                <caption className="sr-only">Filing table excerpt</caption>
-                <thead>
-                  <tr className="border-b bg-muted/50 text-xs font-semibold text-muted-foreground">
-                    {table.headers.map((header, index) => <th key={index} scope="col" className="px-3 py-3">{header}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {table.rows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className={rowIndex === table.citedRow ? 'border-b bg-accent/60 font-medium' : 'border-b last:border-0'}>
-                      {row.map((cell, cellIndex) => <td key={cellIndex} className="px-3 py-3 align-top">{cell}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <FilingTable table={table} columns={citation.columns} />
           ) : (
             <blockquote className="rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed [overflow-wrap:anywhere]">
               {tableLoading && <p role="status" className="mb-2 text-xs text-muted-foreground">Loading filing table…</p>}
               {tableError && <p className="mb-2 text-xs text-muted-foreground">Table headings could not be loaded. Showing the cited excerpt.</p>}
-              <MarkdownContent text={citation.quote} />
+              {!tableLoading && <MarkdownContent text={citation.quote} />}
             </blockquote>
           )}
           {source?.protocol === 'https:' && (

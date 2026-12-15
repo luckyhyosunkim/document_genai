@@ -4,6 +4,11 @@ export type CitationTable = {
   headers: string[]
   rows: string[][]
   citedRow: number | null
+  title?: string | null
+  groups?: string[]
+  notes?: string[]
+  units?: string[][]
+  statuses?: string[][]
 }
 
 export type Citation = {
@@ -21,6 +26,10 @@ export type Citation = {
   pages: number[]
   quote: string
   table?: CitationTable | null
+  revisionId?: string | null
+  tableId?: string | null
+  rowId?: number | null
+  columns?: number[]
 }
 
 export const turnStages = {

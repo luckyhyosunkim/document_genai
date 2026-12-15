@@ -891,6 +891,7 @@ dependencies = [
 [package.optional-dependencies]
 ingest = [
     { name = "docling" },
+    { name = "lxml" },
 ]
 
 [package.dev-dependencies]
@@ -907,6 +908,7 @@ requires-dist = [
     { name = "docling", marker = "extra == 'ingest'", specifier = "==2.154.0" },
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "httpx", specifier = "==0.28.1" },
+    { name = "lxml", marker = "extra == 'ingest'", specifier = "==6.2.0" },
     { name = "openai", specifier = "==3.60.0" },
     { name = "pgvector", specifier = "==0.5.1" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.9" },

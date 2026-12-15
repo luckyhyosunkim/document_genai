@@ -14,8 +14,10 @@ def _cells(line: str) -> list[str] | None:
 
 
 def _is_separator(cells: list[str]) -> bool:
-    return bool(cells) and any(cells) and all(
-        not cell or SEPARATOR.fullmatch(cell) for cell in cells
+    return (
+        bool(cells)
+        and any(cells)
+        and all(not cell or SEPARATOR.fullmatch(cell) for cell in cells)
     )
 
 
@@ -33,7 +35,11 @@ def _year_groups(headers: list[str]) -> list[tuple[int, str, int]]:
             continue
         year = match.group(1)
         end = index + 1
-        while end < len(headers) and YEAR.fullmatch(headers[end]) and YEAR.fullmatch(headers[end]).group(1) == year:
+        while (
+            end < len(headers)
+            and YEAR.fullmatch(headers[end])
+            and YEAR.fullmatch(headers[end]).group(1) == year
+        ):
             end += 1
         groups.append((index, year, end - index))
         index = end
@@ -96,14 +102,17 @@ def citation_table(content: str, line_number: int) -> CitationTable | None:
         groups = year_groups
         first_data_column = groups[0][0]
         headers = ["Category", *(f"FY{year}" for _, year, _ in groups)]
-        unit_context = " ".join(lines[max(0, start - 3):start]).lower()
+        unit_context = " ".join(lines[max(0, start - 3) : start]).lower()
         if "dollars in millions" in unit_context:
-            headers = ["Category", *(f"FY{year} (USD millions)" for _, year, _ in groups)]
+            headers = [
+                "Category",
+                *(f"FY{year} (USD millions)" for _, year, _ in groups),
+            ]
 
         def row_values(row: list[str]) -> list[str]:
             return [
                 " ".join(_unique(row[:first_data_column])),
-                *(_value(row[index:index + width]) for index, _, width in groups),
+                *(_value(row[index : index + width]) for index, _, width in groups),
             ]
     else:
         groups = _header_groups(header)
@@ -112,7 +121,7 @@ def citation_table(content: str, line_number: int) -> CitationTable | None:
         headers = [label for _, label, _ in groups]
 
         def row_values(row: list[str]) -> list[str]:
-            return [_value(row[index:index + width]) for index, _, width in groups]
+            return [_value(row[index : index + width]) for index, _, width in groups]
 
     rows = []
     cited_row = None
@@ -140,3 +149,20 @@ def table_for_quote(content: str, quote: str) -> CitationTable | None:
         if _cells(line) == target_cells:
             return citation_table(content, line_number)
     return None
+
+
+def structured_table(data: dict, row_id: int) -> CitationTable | None:
+    rows = data["rows"]
+    index = next((i for i, r in enumerate(rows) if r["id"] == row_id), None)
+    if index is None:
+        return None
+    return CitationTable(
+        title=data["title"],
+        headers=["Category", *data["headers"]],
+        rows=[[r["label"], *(cell["display"] for cell in r["cells"])] for r in rows],
+        groups=[r["group"] for r in rows],
+        notes=data["notes"],
+        units=[[c["unit"] for c in r["cells"]] for r in rows],
+        statuses=[[c["status"] for c in r["cells"]] for r in rows],
+        cited_row=index,
+    )

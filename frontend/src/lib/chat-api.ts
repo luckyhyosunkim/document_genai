@@ -26,8 +26,9 @@ export const chatApi = {
   history: (threadId: string) => api.get<{ messages: ChatMessage[] }>(
     `/chat/threads/${encodeURIComponent(threadId)}/messages`,
   ),
-  citationTable: (documentId: string, chunkId: string, quote: string) => {
+  citationTable: (documentId: string, chunkId: string, quote: string, rowId?: number | null) => {
     const query = new URLSearchParams({ document_id: documentId, quote })
+    if (rowId != null) query.set('row_id', String(rowId))
     return api.get<{ table: CitationTable | null }>(`/chat/citations/${encodeURIComponent(chunkId)}?${query}`)
   },
 }

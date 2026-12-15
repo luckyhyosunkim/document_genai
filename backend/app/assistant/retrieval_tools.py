@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.chat.progress import ReportProgress, RetrievalError, ignore_progress
 from app.retrieval.keywords import SearchKeywords, keyword_query
+from app.retrieval.queries import FactFilter
 from app.retrieval.retriever import (
     DocumentRetriever,
     FiscalYear,
@@ -65,6 +66,7 @@ async def search_filings(
     ticker: Ticker | None = None,
     fiscal_year: FiscalYear | None = None,
     limit: ResultLimit = 5,
+    fact: FactFilter | None = None,
 ) -> list[ToolSearchHit]:
     """Search SEC filings for evidence and return ranked passages with nearby context.
 
@@ -74,6 +76,7 @@ async def search_filings(
         ticker: Optional company ticker, such as AAPL or GOOGL.
         fiscal_year: Optional fiscal year for the filing.
         limit: Maximum number of ranked matches to return.
+        fact: Exact XBRL concept, unit, period and optional dimensions for a tagged fact lookup.
     """
     request = SearchRequest(
         query=query,
@@ -81,6 +84,7 @@ async def search_filings(
         fiscal_year=fiscal_year,
         lexical_query=keyword_query(keywords),
         limit=limit,
+        fact=fact,
     )
     ctx.deps.report("searching")
     try:

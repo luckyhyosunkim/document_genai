@@ -118,17 +118,19 @@ Match facts using entity, concept, period, dimensions, unit, and value with decl
 
 ## 3. Implementation plan
 
+The structured pipeline has been implemented and tested on the full 25-filing corpus in an isolated PostgreSQL instance. The evaluation records the remaining extraction gaps and the results for the FY2025 holdout. [Evaluation](backend/benchmarks/sec/upgrade-results.md) · [Rollout commands](backend/README.md#structured-sec-filing-ingestion)
+
 ### Phase 1 — Establish the benchmark
 
-- [ ] Freeze representative source excerpts and manually verify expected cells, headers, row groups, periods, units, signs, footnotes, and source locations. Reserve held-out filings before tuning.
-- [ ] Include the examples above, NVIDIA financial statements, balance sheets, cash flows, mixed units, repeated equal values, blanks, dashes, and layout tables.
-- [ ] Record current extraction coverage, citation correctness, chunk counts, token costs, and top-five retrieval results for a fixed question set.
+- [x] Freeze representative source excerpts and manually verify expected cells, headers, row groups, periods, units, signs, footnotes, and source locations. Reserve held-out filings before tuning.
+- [x] Include the examples above, NVIDIA financial statements, balance sheets, cash flows, mixed units, repeated equal values, blanks, dashes, and layout tables.
+- [x] Record current extraction coverage, citation correctness, chunk counts, token costs, and top-five retrieval results for a fixed question set.
 
 ### Phase 2 — Compare the two extraction prototypes
 
-- [ ] Run the Docling and direct HTML prototypes against the same source excerpts. Score physical span recovery and logical financial accuracy independently.
-- [ ] Verify reading order and source anchors when combining narrative and tables. Ensure table content appears once.
-- [ ] Select the parser using the benchmark results and record exceptions that require review.
+- [x] Run the Docling and direct HTML prototypes against the same source excerpts. Score physical span recovery and logical financial accuracy independently.
+- [x] Verify reading order and source anchors when combining narrative and tables. Ensure table content appears once.
+- [x] Select the parser using the benchmark results and record exceptions that require review.
 
 ### Phase 3 — Produce structured filings
 

@@ -9,6 +9,7 @@ class EvidenceQuote(BaseModel):
 
     chunk_id: UUID
     line: int = Field(ge=1)
+    columns: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list)
 
 
 class CitedClaim(BaseModel):
@@ -18,6 +19,7 @@ class CitedClaim(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)
     ]
     citations: list[EvidenceQuote] = Field(min_length=1, max_length=4)
+    calculation: Literal["difference", "growth_percent"] | None = None
 
 
 class GroundedAnswer(BaseModel):

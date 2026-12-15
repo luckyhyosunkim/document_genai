@@ -33,6 +33,8 @@ class MockSupabase:
         self.fail_commit = False
         self.agent_calls = []
         self.racing_reply = None
+        self.filing_chunk = None
+        self.filing_table = None
 
     def handle(self, request: Request) -> Response:
         path = request.url.path
@@ -94,6 +96,17 @@ class MockSupabase:
             if params.get("order") == "position.desc":
                 rows = sorted(rows, key=lambda row: row["position"], reverse=True)[:10]
             return Response(200, json=rows)
+
+        if path == "/rest/v1/document_chunks" and self.filing_chunk is not None:
+            assert service_role
+            assert params["id"] == f"eq.{OWNER}"
+            assert params["document_id"] == f"eq.{THREAD}"
+            return Response(200, json=[self.filing_chunk])
+        if path == "/rest/v1/document_tables" and self.filing_table is not None:
+            assert service_role
+            assert params["id"] == f"eq.{self.filing_chunk['table_id']}"
+            assert params["revision_id"] == f"eq.{self.filing_chunk['revision_id']}"
+            return Response(200, json=[{"data": self.filing_table}])
 
         assert path == "/rest/v1/rpc/commit_chat_turn" and service_role
         self.commits += 1
@@ -198,6 +211,47 @@ def api(monkeypatch):
     monkeypatch.setattr(orchestrator, "answer_question", answer)
     with TestClient(app) as http:
         yield http, database
+
+
+def test_structured_citation_resolves_archived_row_from_chunk(api):
+    http, database = api
+    quote = "| r9 · Google Cloud | 33,088 USD millions | 43,229 USD millions |"
+    database.filing_chunk = {
+        "revision_id": OWNER,
+        "table_id": OTHER,
+        "content": f"Revenues by type\n{quote}",
+        "metadata": {"line_refs": {"2": {"row": 9, "columns": [0, 1]}}},
+    }
+    database.filing_table = {
+        "title": "Revenues by type",
+        "headers": ["FY2023", "FY2024"],
+        "notes": [],
+        "rows": [
+            {
+                "id": 9,
+                "label": "Google Cloud",
+                "group": "",
+                "cells": [
+                    {
+                        "display": number,
+                        "unit": "USD millions",
+                        "status": "corroborated",
+                    }
+                    for number in ("33,088", "43,229")
+                ],
+            }
+        ],
+    }
+    url = f"/chat/citations/{OWNER}"
+    params = {"document_id": THREAD, "quote": quote, "row_id": 9}
+    response = http.get(url, params=params, headers=HEADERS)
+    assert response.status_code == 200
+    table = response.json()["table"]
+    assert table["citedRow"] == 0
+    assert table["headers"] == ["Category", "FY2023", "FY2024"]
+    assert table["rows"] == [["Google Cloud", "33,088", "43,229"]]
+    params["row_id"] = 10
+    assert http.get(url, params=params, headers=HEADERS).json() == {"table": None}
 
 
 def test_threads_use_verified_owner_and_serialize_dates(api):

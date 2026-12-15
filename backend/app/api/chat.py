@@ -72,9 +72,10 @@ async def citation_context(
     _user: CurrentUser,
     document_id: Annotated[UUID, Query()],
     quote: Annotated[str, Query(min_length=8, max_length=2000)],
+    row_id: Annotated[int | None, Query(ge=0)] = None,
 ) -> CitationContext:
     return CitationContext(
-        table=await chats.citation_table(document_id, chunk_id, quote)
+        table=await chats.citation_table(document_id, chunk_id, quote, row_id)
     )
 
 

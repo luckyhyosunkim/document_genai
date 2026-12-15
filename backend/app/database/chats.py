@@ -3,13 +3,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import UUID
 
-from app.chat.schemas import CitationTable, TextPart, ThreadSummary, UIMessage
-from app.database.supabase import create_service_role_client, create_user_client
-from app.grounding.tables import table_for_quote
 from fastapi import HTTPException
 from httpx import RequestError
 from postgrest import AsyncPostgrestClient
 from supabase import PostgrestAPIError
+
+from app.chat.schemas import CitationTable, TextPart, ThreadSummary, UIMessage
+from app.database.supabase import create_service_role_client, create_user_client
+from app.grounding.tables import structured_table, table_for_quote
 
 THREAD_COLUMNS = "id,title,created_at,updated_at"
 MESSAGE_COLUMNS = "id,position,role,content,message_json"
@@ -66,9 +67,39 @@ async def list_threads(
 
 
 async def citation_table(
-    document_id: UUID, chunk_id: UUID, quote: str
+    document_id: UUID, chunk_id: UUID, quote: str, row_id: int | None = None
 ) -> CitationTable | None:
     async with _database() as db:
+        if row_id is not None:
+            source = await (
+                db.from_("document_chunks")
+                .select("revision_id,table_id,metadata,content")
+                .eq("id", str(chunk_id))
+                .eq("document_id", str(document_id))
+                .limit(1)
+                .execute()
+            )
+            if not source.data:
+                return None
+            chunk = source.data[0]
+            lines = chunk["content"].splitlines()
+            refs = chunk["metadata"].get("line_refs", {})
+            if not any(
+                ref["row"] == row_id and lines[int(line) - 1].strip() == quote
+                for line, ref in refs.items()
+            ):
+                return None
+            result = await (
+                db.from_("document_tables")
+                .select("data")
+                .eq("id", chunk["table_id"])
+                .eq("revision_id", chunk["revision_id"])
+                .limit(1)
+                .execute()
+            )
+            if not result.data:
+                return None
+            return structured_table(result.data[0]["data"], row_id)
         document = await (
             db.from_("source_documents")
             .select("markdown")
@@ -84,6 +115,7 @@ async def citation_table(
             db.from_("document_chunks")
             .select("content")
             .eq("id", str(chunk_id))
+            .eq("document_id", str(document_id))
             .limit(1)
             .execute()
         )

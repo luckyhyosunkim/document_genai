@@ -1,0 +1,87 @@
+[
+  {
+    "target": "cloud",
+    "query": "How did Google Cloud revenue change from 2023 to 2024?",
+    "lexical_query": "\"Google Cloud\" OR \"revenues by type\""
+  },
+  {
+    "target": "cloud-driver",
+    "query": "What drove the increase in Google Cloud revenue in 2024?",
+    "lexical_query": "\"Google Cloud Platform\" OR \"infrastructure services\""
+  },
+  {
+    "target": "mac",
+    "query": "What were Mac sales and percentage changes for 2024 and 2023?",
+    "lexical_query": "\"net sales\" OR Mac OR change"
+  },
+  {
+    "target": "repurchase",
+    "query": "What was Apple's average open-market share purchase price from June 30 through August 3, 2024?",
+    "lexical_query": "\"open market\" OR \"average price\""
+  },
+  {
+    "target": "tax",
+    "query": "What provision for income taxes did Apple report for 2024 compared with 2023?",
+    "lexical_query": "\"provision for income taxes\" OR \"effective tax rate\""
+  },
+  {
+    "target": "ms-revenue",
+    "query": "What was Intelligent Cloud revenue in 2024 and its percentage change?",
+    "lexical_query": "\"Intelligent Cloud\" OR revenue"
+  },
+  {
+    "target": "ms-income",
+    "query": "How much operating income did Intelligent Cloud generate in 2024 compared with 2023?",
+    "lexical_query": "\"Intelligent Cloud\" OR \"operating income\""
+  },
+  {
+    "target": "auto",
+    "query": "How much did Tesla automotive sales revenue decrease in 2024 in dollars and percent?",
+    "lexical_query": "\"automotive sales\" OR revenues OR change"
+  },
+  {
+    "target": "eps",
+    "query": "What was NVIDIA’s diluted net income per share for the fiscal year ended January 28, 2024?",
+    "lexical_query": "\"net income per share\" OR diluted"
+  },
+  {
+    "target": "assets",
+    "query": "What were NVIDIA’s total assets at January 28, 2024 and January 29, 2023?",
+    "lexical_query": "\"total assets\" OR \"current assets\""
+  },
+  {
+    "target": "cash",
+    "query": "How much net cash did NVIDIA generate from operating activities in fiscal years 2024, 2023 and 2022?",
+    "lexical_query": "\"net cash\" OR \"operating activities\""
+  },
+  {
+    "target": "iphone25",
+    "query": "What were iPhone sales and their year-over-year percentage change in fiscal 2025?",
+    "lexical_query": "iPhone OR \"net sales\" OR change"
+  },
+  {
+    "target": "cloud25",
+    "query": "How did Google Cloud revenue change between 2024 and 2025?",
+    "lexical_query": "\"Google Cloud\" OR \"revenues by type\""
+  },
+  {
+    "target": "goodwill25",
+    "query": "How did Intelligent Cloud goodwill change from June 2023 to June 2025?",
+    "lexical_query": "\"Intelligent Cloud\" OR goodwill OR acquisitions"
+  },
+  {
+    "target": "dc25",
+    "query": "How much revenue did NVIDIA earn from the Data Center end market in fiscal 2025?",
+    "lexical_query": "\"Data Center\" OR \"end market\""
+  },
+  {
+    "target": "supply25",
+    "query": "Why does NVIDIA build inventory in advance of expected demand?",
+    "lexical_query": "\"manufacturing lead times\" OR \"anticipated demand\""
+  },
+  {
+    "target": "assets25",
+    "query": "What were Tesla’s total assets on December 31, 2025 and 2024?",
+    "lexical_query": "\"total assets\" OR \"balance sheets\""
+  }
+]

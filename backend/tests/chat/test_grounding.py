@@ -14,7 +14,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import FunctionModel
 
-from app.assistant.agent import REFUSALS, build_agent, run_answer
+from app.assistant.agent import REFUSALS, build_agent, render_answer, run_answer
 from app.assistant.outputs import GroundedAnswer
 from app.assistant.retrieval_tools import DocumentAgentDeps
 from app.chat.schemas import TextPart, UIMessage
@@ -53,6 +53,17 @@ def claim(chunk_id=PASSAGE.chunk_id, line=2, **extra):
             }
         ],
     }
+
+
+def test_legacy_passage_uses_quoted_line_when_model_supplies_a_column():
+    deps = DocumentAgentDeps(AsyncMock(spec=DocumentRetriever))
+    deps.record([PASSAGE])
+    answer = GroundedAnswer.model_validate(claim(columns=[0]))
+
+    _, citation = render_answer(answer, deps)
+
+    assert citation.data.quote == PASSAGE.content.splitlines()[1]
+    assert citation.data.columns == []
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,529 @@
+{
+  "holdout_accessions": ["0000320193-25-000079", "0000950170-25-100235", "0001045810-25-000023", "0001628280-26-003952", "0001652044-26-000018"],
+  "tables": [
+    {
+      "ticker": "AAPL",
+      "year": 2024,
+      "table": 12,
+      "type": "repurchases",
+      "title": "Share repurchase activity",
+      "header_rows": [1],
+      "columns": ["Total shares purchased (thousands)", "Average price (USD/share)", "Shares under announced plans (thousands)", "Remaining authorization (USD millions) (1)"],
+      "rows": [
+        {
+          "id": "repurchase",
+          "row": 3,
+          "line": 632,
+          "label": "Open market and privately negotiated purchases",
+          "group": "June 30, 2024 to August 3, 2024",
+          "values": ["35,697", "224.11", "35,697", null],
+          "units": ["thousand shares", "USD/share", "thousand shares", "USD millions"],
+          "source_cells": [2, 6, 9, 12]
+        }
+      ],
+      "accession": "0000320193-24-000123",
+      "excerpt": "AAPL-2024-12.htm",
+      "sha256": "6f81bb40321ed5b60466b35146c9427f8bfd5faaf6b57305736f5cdcf772b7c9",
+      "start_byte": 318122,
+      "column_footnote": "(1) As of September 28, 2024, the Company was authorized by the Board to purchase up to $110 billion of the Company’s common stock under a share repurchase program announced on May 2, 2024, of which $20.9 billion had been utilized."
+    },
+    {
+      "ticker": "AAPL",
+      "year": 2024,
+      "table": 15,
+      "type": "sales",
+      "title": "Net sales by category",
+      "header_rows": [1],
+      "columns": ["FY2024", "FY2024 vs FY2023 change", "FY2023", "FY2023 vs FY2022 change", "FY2022"],
+      "rows": [
+        {
+          "id": "iphone",
+          "row": 2,
+          "line": 757,
+          "label": "iPhone",
+          "values": ["201,183", "—%", "200,583", "(2)%", "205,489"],
+          "units": ["USD millions", "%", "USD millions", "%", "USD millions"],
+          "source_cells": [2, [5, 6], 9, [12, 13], 16]
+        },
+        {
+          "id": "mac",
+          "row": 3,
+          "line": 758,
+          "label": "Mac",
+          "values": ["29,984", "2%", "29,357", "(27)%", "40,177"],
+          "units": ["USD millions", "%", "USD millions", "%", "USD millions"],
+          "source_cells": [1, [4, 5], 7, [10, 11], 13]
+        },
+        {
+          "id": "services",
+          "row": 6,
+          "line": 761,
+          "label": "Services (1)",
+          "values": ["96,169", "13%", "85,200", "9%", "78,129"],
+          "footnote": "(1) Services net sales include amortization of the deferred value of services bundled in the sales price of certain products.",
+          "units": ["USD millions", "%", "USD millions", "%", "USD millions"],
+          "source_cells": [1, [4, 5], 7, [10, 11], 13]
+        }
+      ],
+      "accession": "0000320193-24-000123",
+      "excerpt": "AAPL-2024-15.htm",
+      "sha256": "e3337fe5453e5937c5ec4b6e876db4ffc3a866af7cf169fb51231e96aec5ea17",
+      "start_byte": 381373
+    },
+    {
+      "ticker": "AAPL",
+      "year": 2024,
+      "table": 19,
+      "type": "tax",
+      "title": "Income taxes",
+      "header_rows": [1],
+      "columns": ["FY2024", "FY2023", "FY2022"],
+      "rows": [
+        {
+          "id": "tax",
+          "anchor": "Provision for income taxes, effective tax rate and statutory federal income tax rate",
+          "also_at": [992, 1488],
+          "row": 2,
+          "line": 850,
+          "label": "Provision for income taxes",
+          "values": ["29,749", "16,741", "19,300"],
+          "units": ["USD millions", "USD millions", "USD millions"],
+          "source_cells": [2, 6, 10]
+        },
+        {
+          "id": "tax-rate",
+          "row": 4,
+          "line": 852,
+          "label": "Statutory federal income tax rate",
+          "values": ["21%", "21%", "21%"],
+          "units": ["%", "%", "%"],
+          "source_cells": [[1, 2], [4, 5], [7, 8]]
+        }
+      ],
+      "accession": "0000320193-24-000123",
+      "excerpt": "AAPL-2024-19.htm",
+      "sha256": "31de63982ca36ab60bda6c4e72bc2f72bb7a03e2e10b1e0c1883075a8a64753f",
+      "start_byte": 440958
+    },
+    {
+      "ticker": "GOOGL",
+      "year": 2024,
+      "table": 48,
+      "type": "sales",
+      "title": "Revenues by type",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2023-12-31", "Year ended 2024-12-31"],
+      "rows": [
+        {
+          "id": "cloud",
+          "also_at": [2522, 3690],
+          "row": 9,
+          "line": 1323,
+          "label": "Google Cloud",
+          "values": ["33,088", "43,229"],
+          "units": ["USD millions", "USD millions"],
+          "fact_ids": [],
+          "source_cells": [3, 6]
+        }
+      ],
+      "accession": "0001652044-25-000014",
+      "excerpt": "GOOGL-2024-48.htm",
+      "sha256": "18d825009f47f21b598239064ea7824d68e8093dad5c4b31d3ad91d01753efbc",
+      "start_byte": 601859
+    },
+    {
+      "ticker": "GOOGL",
+      "year": 2024,
+      "table": 99,
+      "type": "sales",
+      "title": "Revenues disaggregated by type",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2022-12-31", "Year ended 2023-12-31", "Year ended 2024-12-31"],
+      "rows": [
+        {
+          "id": "cloud-note",
+          "anchor": "The following table presents revenues disaggregated by type",
+          "fact_values": ["26280000000", "33088000000", "43229000000"],
+          "row": 9,
+          "line": 2522,
+          "label": "Google Cloud",
+          "values": ["26,280", "33,088", "43,229"],
+          "units": ["USD millions", "USD millions", "USD millions"],
+          "fact_ids": ["f-463", "f-464", "f-465"],
+          "source_cells": [1, 4, 7]
+        }
+      ],
+      "accession": "0001652044-25-000014",
+      "excerpt": "GOOGL-2024-99.htm",
+      "sha256": "ca101084c77862734a2c34108f0258e41daf3d5bb698dd80adead7a9f4516456",
+      "start_byte": 1217904
+    },
+    {
+      "ticker": "MSFT",
+      "year": 2021,
+      "table": 6,
+      "type": "layout",
+      "title": "Business priorities",
+      "header_rows": [],
+      "columns": [],
+      "rows": [
+        {
+          "id": "bullet",
+          "row": 0,
+          "line": 190,
+          "label": "Reinvent productivity and business processes.",
+          "values": [],
+          "units": [],
+          "source_cells": []
+        }
+      ],
+      "accession": "0001564590-21-039151",
+      "excerpt": "MSFT-2021-6.htm",
+      "sha256": "396b62f6191acb77ccdcf51dac395a878ceba45639144a12f4ce14ae8675551c",
+      "start_byte": 449142
+    },
+    {
+      "ticker": "MSFT",
+      "year": 2024,
+      "table": 14,
+      "type": "segments",
+      "title": "Segment results of operations",
+      "header_rows": [1],
+      "columns": ["FY2024", "FY2023", "FY2024 vs FY2023 change"],
+      "rows": [
+        {
+          "id": "ms-revenue",
+          "row": 7,
+          "line": 1363,
+          "label": "Intelligent Cloud",
+          "group": "Revenue",
+          "values": ["105,362", "87,907", "20%"],
+          "units": ["USD millions", "USD millions", "%"],
+          "source_cells": [3, 7, 11]
+        },
+        {
+          "id": "ms-income",
+          "also_at": [3921],
+          "row": 17,
+          "line": 1373,
+          "label": "Intelligent Cloud",
+          "group": "Operating Income",
+          "values": ["49,584", "37,884", "31%"],
+          "units": ["USD millions", "USD millions", "%"],
+          "source_cells": [3, 7, 11]
+        }
+      ],
+      "accession": "0000950170-24-087843",
+      "excerpt": "MSFT-2024-14.htm",
+      "sha256": "acb139dc268e2df7c593ed9cdf6e29e7aa91f6ca11c7380885994471a13e9ce5",
+      "start_byte": 956012
+    },
+    {
+      "ticker": "TSLA",
+      "year": 2024,
+      "table": 12,
+      "type": "sales",
+      "title": "Revenues",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2024-12-31", "Year ended 2023-12-31", "Year ended 2022-12-31", "2024 vs 2023 change (USD millions)", "2024 vs 2023 change (%)", "2023 vs 2022 change (USD millions)", "2023 vs 2022 change (%)"],
+      "rows": [
+        {
+          "id": "auto",
+          "row": 3,
+          "line": 1056,
+          "label": "Automotive sales",
+          "values": ["72,480", "78,509", "67,210", "(6,029)", "(8)%", "11,299", "17%"],
+          "units": ["USD millions", "USD millions", "USD millions", "USD millions", "%", "USD millions", "%"],
+          "source_cells": [3, 7, 11, 15, [18, 19], 22, [25, 26]]
+        }
+      ],
+      "accession": "0001628280-25-003063",
+      "excerpt": "TSLA-2024-12.htm",
+      "sha256": "cadfb85ab63fa4225e343cccb7763ab06e544bcf44c53f480f920dfd9b304fce",
+      "start_byte": 529776
+    },
+    {
+      "ticker": "NVDA",
+      "year": 2024,
+      "table": 19,
+      "type": "income",
+      "title": "Consolidated statements of income",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2024-01-28", "Year ended 2023-01-29", "Year ended 2022-01-30"],
+      "rows": [
+        {
+          "id": "eps",
+          "also_at": [2375, 1130],
+          "row": 22,
+          "line": 1709,
+          "label": "Diluted",
+          "group": "Net income per share",
+          "values": ["11.93", "1.74", "3.85"],
+          "units": ["USD/share", "USD/share", "USD/share"],
+          "source_cells": [2, 6, 10]
+        },
+        {
+          "id": "shares",
+          "row": 26,
+          "line": 1713,
+          "label": "Diluted",
+          "group": "Weighted average shares used in per share computation",
+          "values": ["2,494", "2,507", "2,535"],
+          "units": ["million shares", "million shares", "million shares"],
+          "source_cells": [1, 4, 7]
+        }
+      ],
+      "accession": "0001045810-24-000029",
+      "excerpt": "NVDA-2024-19.htm",
+      "sha256": "7b4883b9bb91dbf7ff9712498237e10fd53f2deacbf2f843fcb74ad3f383e2e3",
+      "start_byte": 743725
+    },
+    {
+      "ticker": "NVDA",
+      "year": 2024,
+      "table": 21,
+      "type": "balance",
+      "title": "Consolidated balance sheets",
+      "header_rows": [1],
+      "columns": ["As of 2024-01-28", "As of 2023-01-29"],
+      "rows": [
+        {
+          "id": "assets",
+          "row": 16,
+          "line": 1774,
+          "label": "Total assets",
+          "group": "Assets",
+          "values": ["65,728", "41,182"],
+          "units": ["USD millions", "USD millions"],
+          "source_cells": [2, 6]
+        }
+      ],
+      "accession": "0001045810-24-000029",
+      "excerpt": "NVDA-2024-21.htm",
+      "sha256": "2f0ab1e60519da99d0a45f3c22b5741de598bc350944ba5c1e342ff3ba665dee",
+      "start_byte": 817335
+    },
+    {
+      "ticker": "NVDA",
+      "year": 2024,
+      "table": 23,
+      "type": "cash-flow",
+      "title": "Consolidated statements of cash flows",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2024-01-28", "Year ended 2023-01-29", "Year ended 2022-01-30"],
+      "rows": [
+        {
+          "id": "termination",
+          "anchor": "losses on investments in non-affiliated entities, net",
+          "fact_values": ["0", "1353000000", "0"],
+          "row": 10,
+          "line": 1928,
+          "label": "Acquisition termination cost",
+          "group": "Cash flows from operating activities / Adjustments to reconcile net income to net cash provided by operating activities",
+          "values": ["—", "1,353", "—"],
+          "units": ["USD millions", "USD millions", "USD millions"],
+          "source_cells": [1, 4, 7]
+        },
+        {
+          "id": "receivables",
+          "fact_values": ["6172000000", "-822000000", "2215000000"],
+          "row": 13,
+          "line": 1931,
+          "label": "Accounts receivable",
+          "group": "Cash flows from operating activities / Changes in operating assets and liabilities, net of acquisitions",
+          "values": ["(6,172)", "822", "(2,215)"],
+          "units": ["USD millions", "USD millions", "USD millions"],
+          "source_cells": [1, 4, 7]
+        },
+        {
+          "id": "cash",
+          "row": 19,
+          "line": 1937,
+          "label": "Net cash provided by operating activities",
+          "group": "Cash flows from operating activities",
+          "values": ["28,090", "5,641", "9,108"],
+          "units": ["USD millions", "USD millions", "USD millions"],
+          "source_cells": [1, 4, 7]
+        }
+      ],
+      "accession": "0001045810-24-000029",
+      "excerpt": "NVDA-2024-23.htm",
+      "sha256": "96a98a66bed9c36b585425fa293836ca1ef539ca6151ce63fda0b55484f6283b",
+      "start_byte": 1011113
+    },
+    {
+      "ticker": "NVDA",
+      "year": 2024,
+      "table": 30,
+      "type": "per-share",
+      "title": "Note 5 — Net Income Per Share",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2024-01-28", "Year ended 2023-01-29", "Year ended 2022-01-30"],
+      "rows": [
+        {
+          "id": "eps-note",
+          "row": 15,
+          "line": 2375,
+          "label": "Diluted (2)",
+          "group": "Net income per share",
+          "values": ["11.93", "1.74", "3.85"],
+          "footnote": "(2) Calculated as net income divided by diluted weighted average shares.",
+          "units": ["USD/share", "USD/share", "USD/share"],
+          "source_cells": [2, 6, 10]
+        }
+      ],
+      "accession": "0001045810-24-000029",
+      "excerpt": "NVDA-2024-30.htm",
+      "sha256": "bf33b6cfa7179405555b84b92a9ca91cb210d4a68da79ad66a189655feb92a4d",
+      "start_byte": 1251943
+    },
+    {
+      "ticker": "AAPL",
+      "year": 2025,
+      "table": 15,
+      "type": "sales",
+      "title": "Net sales by category",
+      "header_rows": [1],
+      "columns": ["FY2025", "FY2025 vs FY2024 change", "FY2024", "FY2024 vs FY2023 change", "FY2023"],
+      "rows": [
+        {
+          "id": "iphone25",
+          "row": 2,
+          "line": 728,
+          "label": "iPhone",
+          "values": ["209,586", "4%", "201,183", "—%", "200,583"],
+          "units": ["USD millions", "%", "USD millions", "%", "USD millions"],
+          "source_cells": [2, [5, 6], 9, [12, 13], 16]
+        }
+      ],
+      "accession": "0000320193-25-000079",
+      "excerpt": "AAPL-2025-15.htm",
+      "sha256": "aff1d2f2aabd38671c3196f6fee18136a04231407bcd66a6768b860faacff97e",
+      "start_byte": 380190
+    },
+    {
+      "ticker": "GOOGL",
+      "year": 2025,
+      "table": 45,
+      "type": "sales",
+      "title": "Revenues by type",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2024-12-31", "Year ended 2025-12-31"],
+      "rows": [
+        {
+          "id": "cloud25",
+          "also_at": [2366, 3632],
+          "row": 9,
+          "line": 1209,
+          "label": "Google Cloud",
+          "values": ["43,229", "58,705"],
+          "units": ["USD millions", "USD millions"],
+          "source_cells": [1, 4]
+        }
+      ],
+      "accession": "0001652044-26-000018",
+      "excerpt": "GOOGL-2025-45.htm",
+      "sha256": "04dc913e7f4503a0213f8d8d6f251f042b8ebefc8b2584d8c0f5fbddc53101b8",
+      "start_byte": 632900
+    },
+    {
+      "ticker": "MSFT",
+      "year": 2025,
+      "table": 46,
+      "type": "goodwill",
+      "title": "Note 8 — Goodwill",
+      "header_rows": [1],
+      "columns": ["As of 2023-06-30", "FY2024 acquisitions", "FY2024 other", "As of 2024-06-30", "FY2025 acquisitions", "FY2025 other", "As of 2025-06-30"],
+      "rows": [
+        {
+          "id": "goodwill25",
+          "fact_values": ["25676000000", "0", "-28000000", "25648000000", "0", "41000000", "25689000000"],
+          "row": 5,
+          "line": 2758,
+          "label": "Intelligent Cloud",
+          "values": ["25,676", "0", "(28)", "25,648", "0", "41", "25,689"],
+          "units": ["USD millions", "USD millions", "USD millions", "USD millions", "USD millions", "USD millions", "USD millions"],
+          "source_cells": [3, 7, [11, 12], 15, 19, 23, 27]
+        }
+      ],
+      "accession": "0000950170-25-100235",
+      "excerpt": "MSFT-2025-46.htm",
+      "sha256": "0dd3880de6766ce2d59003ad51ff917fb1f30a3059bc0161ff6c6a2250f31e04",
+      "start_byte": 4749116
+    },
+    {
+      "ticker": "NVDA",
+      "year": 2025,
+      "table": 59,
+      "type": "segments",
+      "title": "Revenue by specialized markets",
+      "header_rows": [1, 2],
+      "columns": ["Year ended 2025-01-26", "Year ended 2024-01-28", "Year ended 2023-01-29"],
+      "rows": [
+        {
+          "id": "dc25",
+          "row": 5,
+          "line": 3110,
+          "label": "Data Center",
+          "group": "Revenue by End Market",
+          "values": ["115,186", "47,525", "15,005"],
+          "units": ["USD millions", "USD millions", "USD millions"],
+          "source_cells": [2, 6, 10]
+        }
+      ],
+      "accession": "0001045810-25-000023",
+      "excerpt": "NVDA-2025-59.htm",
+      "sha256": "5daaf4f6208d58366a1ffde71b108373eeb506b61e4e64d9eb14d71900a87990",
+      "start_byte": 1861533
+    },
+    {
+      "ticker": "TSLA",
+      "year": 2025,
+      "table": 21,
+      "type": "balance",
+      "title": "Consolidated balance sheets",
+      "header_rows": [1],
+      "columns": ["As of 2025-12-31", "As of 2024-12-31"],
+      "rows": [
+        {
+          "id": "assets25",
+          "row": 19,
+          "line": 1361,
+          "label": "Total assets",
+          "group": "Assets",
+          "values": ["137,806", "122,070"],
+          "units": ["USD millions", "USD millions"],
+          "source_cells": [2, 6]
+        }
+      ],
+      "accession": "0001628280-26-003952",
+      "excerpt": "TSLA-2025-21.htm",
+      "sha256": "f3706857a0f9900fc213d4db6e4ab84782819d2233add4f9c716c613087da86a",
+      "start_byte": 767299
+    }
+  ],
+  "narrative": [
+    {
+      "id": "cloud-driver",
+      "ticker": "GOOGL",
+      "year": 2024,
+      "line": 1373,
+      "text": "Google Cloud revenues increased $10.1 billion from 2023 to 2024 primarily driven by growth in Google Cloud Platform largely from infrastructure services.",
+      "accession": "0001652044-25-000014",
+      "excerpt": "cloud-driver.htm",
+      "sha256": "520da282f81f92174842930ccb19e147da2adff9e9c91afe2cfbb48986e566ad",
+      "start_byte": 627084
+    },
+    {
+      "id": "supply25",
+      "ticker": "NVDA",
+      "year": 2025,
+      "line": 594,
+      "text": "We have long manufacturing lead times and build finished products and maintain inventory in advance of anticipated demand.",
+      "accession": "0001045810-25-000023",
+      "excerpt": "supply25.htm",
+      "sha256": "f0ae5cabaa18f30f5e2d747b31a90298802ca348f624cd24164a3139768acdc9",
+      "start_byte": 324995
+    }
+  ]
+}

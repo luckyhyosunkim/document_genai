@@ -1,6 +1,7 @@
 import asyncio
 import json
 from pathlib import Path
+from urllib.parse import urldefrag
 
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.capabilities import Hooks
@@ -22,7 +23,7 @@ from app.chat.schemas import (
 )
 from app.config import settings
 from app.grounding.tables import citation_table
-from app.grounding.validator import GroundingError, resolve_citations
+from app.grounding.validator import GroundingError, render_claim, resolve_citations
 from app.retrieval.retriever import open_retriever
 
 INSTRUCTIONS = Path(__file__).with_name("instructions.md").read_text(encoding="utf-8")
@@ -73,7 +74,7 @@ def render_answer(answer: GroundedAnswer, deps: DocumentAgentDeps) -> list[Messa
         return [TextPart(type="text", text=REFUSALS[answer.status])]
 
     text = []
-    citations: dict[tuple[str, str], CitationPart] = {}
+    citations: dict[tuple[str, int, tuple[int, ...]], CitationPart] = {}
     for claim, sources in zip(
         answer.claims, resolve_citations(answer, deps.evidence), strict=True
     ):
@@ -81,9 +82,15 @@ def render_answer(answer: GroundedAnswer, deps: DocumentAgentDeps) -> list[Messa
         for evidence_quote, (passage, quote) in zip(
             claim.citations, sources, strict=True
         ):
-            key = (str(passage.chunk_id), quote)
+            ref = (passage.line_refs or {}).get(str(evidence_quote.line))
+            columns = (evidence_quote.columns or ref.columns) if ref else []
+            key = (str(passage.chunk_id), evidence_quote.line, tuple(columns))
             if key not in citations:
                 number = len(citations) + 1
+                source = passage.source_url
+                anchor = (passage.source_table or {}).get("anchor")
+                if anchor:
+                    source = f"{urldefrag(source).url}#{anchor}"
                 citations[key] = CitationPart(
                     id=f"citation-{number}",
                     data=CitationData(
@@ -96,15 +103,23 @@ def render_answer(answer: GroundedAnswer, deps: DocumentAgentDeps) -> list[Messa
                         filing_date=passage.filing_date,
                         report_date=passage.report_date,
                         fiscal_year=passage.fiscal_year,
-                        source_url=passage.source_url,
+                        source_url=source,
                         section=passage.section,
                         pages=passage.pages,
                         quote=quote,
-                        table=citation_table(passage.content, evidence_quote.line),
+                        revision_id=passage.revision_id,
+                        table_id=passage.table_id,
+                        row_id=ref.row if ref else None,
+                        columns=columns,
+                        table=None
+                        if ref
+                        else citation_table(passage.content, evidence_quote.line),
                     ),
                 )
             references.append(f"[{citations[key].data.number}]")
-        text.append(f"{claim.text}\n{' '.join(dict.fromkeys(references))}")
+        text.append(
+            f"{render_claim(claim, deps.evidence)}\n{' '.join(dict.fromkeys(references))}"
+        )
     return [TextPart(type="text", text="\n".join(text)), *citations.values()]
 
 
