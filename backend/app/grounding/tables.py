@@ -3,6 +3,10 @@ import re
 from app.chat.schemas import CitationTable
 
 YEAR = re.compile(r"^(?:FY\s*)?((?:19|20)\d{2})$", re.IGNORECASE)
+YEAR_BANNER = re.compile(
+    r"^(?:fiscal\s+)?years?\s+ended(?:\s+[A-Za-z]+\s+\d{1,2},?)?$", re.IGNORECASE
+)
+MILLIONS = re.compile(r"\bdollars in millions\b|\(in millions\)")
 SEPARATOR = re.compile(r"^:?-{1,}:?$")
 
 
@@ -97,13 +101,29 @@ def citation_table(content: str, line_number: int) -> CitationTable | None:
     else:
         return None
 
+    # Docling can export a spanning "Year Ended" label ahead of the actual years.
+    if body_start < len(raw_rows) and all(
+        YEAR_BANNER.fullmatch(cell) for cell in header if cell
+    ):
+        next_header = raw_rows[body_start]
+        if (
+            len(next_header) == len(header)
+            and all(not cell or YEAR.fullmatch(cell) for cell in next_header)
+            and len({cell for cell in next_header if cell}) >= 2
+        ):
+            header = next_header
+            body_start += 1
+
     year_groups = _year_groups(header)
     if len(year_groups) >= 2:
         groups = year_groups
         first_data_column = groups[0][0]
         headers = ["Category", *(f"FY{year}" for _, year, _ in groups)]
         unit_context = " ".join(lines[max(0, start - 3) : start]).lower()
-        if "dollars in millions" in unit_context:
+        if MILLIONS.search(unit_context) and (
+            "dollars in millions" in unit_context
+            or any("$" in row[first_data_column:] for row in raw_rows[body_start:])
+        ):
             headers = [
                 "Category",
                 *(f"FY{year} (USD millions)" for _, year, _ in groups),

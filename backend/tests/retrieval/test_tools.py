@@ -16,7 +16,7 @@ def test_pydantic_ai_tools_return_typed_retrieval_evidence():
         chunk_id=UUID(int=1),
         document_id=UUID(int=2),
         chunk_index=0,
-        content="iPhone net sales",
+        content="iPhone net sales\n\nFY25\nApple reported $209,586 million.",
         accession_number="0000320193-25-000079",
         ticker="AAPL",
         form="10-K",
@@ -71,7 +71,10 @@ def test_pydantic_ai_tools_return_typed_retrieval_evidence():
             )
         returned = {part.tool_name: part.content for part in results}
         assert returned["read_chunk"].chunk_id == passage.chunk_id
-        assert returned["read_chunk"].lines == ["1: iPhone net sales"]
+        assert returned["read_chunk"].lines == [
+            "1: iPhone net sales",
+            "4: Apple reported $209,586 million.",
+        ]
         assert "content" not in returned["read_chunk"].model_dump()
         assert returned["read_surrounding_chunks"] == []
         return ModelResponse(parts=[TextPart("Done")])

@@ -8,6 +8,7 @@ from pydantic_ai.toolsets import FunctionToolset
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.chat.progress import ReportProgress, RetrievalError, ignore_progress
+from app.grounding.validator import citable_quote
 from app.retrieval.keywords import SearchKeywords, keyword_query
 from app.retrieval.queries import FactFilter
 from app.retrieval.retriever import (
@@ -29,8 +30,9 @@ class ToolPassage(Passage):
     @property
     def lines(self) -> list[str]:
         return [
-            f"{number}: {' '.join(line.split())}"
+            f"{number}: {' '.join(quote.split())}"
             for number, line in enumerate(self.content.splitlines(), 1)
+            if (quote := citable_quote(line)) is not None
         ]
 
 

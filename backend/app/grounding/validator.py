@@ -11,17 +11,27 @@ class GroundingError(ValueError):
     pass
 
 
+def citable_quote(line: str) -> str | None:
+    quote = line.strip()
+    return quote if 8 <= len(quote) <= 2000 else None
+
+
 def source_quote(citation: EvidenceQuote, content: str) -> str | None:
     lines = content.splitlines()
     if citation.line > len(lines):
         return None
-    quote = lines[citation.line - 1].strip()
-    return quote if 8 <= len(quote) <= 2000 else None
+    return citable_quote(lines[citation.line - 1])
 
 
 def render_claim(claim: CitedClaim, evidence: Mapping[UUID, Passage]) -> str:
     if not claim.calculation:
         return claim.text
+    if any(not evidence[citation.chunk_id].line_refs for citation in claim.citations):
+        raise GroundingError(
+            "These citations only support quoting disclosed figures. Set calculation "
+            "to null, omit columns and {result}, and state the reported change or "
+            "the disclosed amounts with their line citations."
+        )
     if claim.text.count("{result}") != 1:
         raise GroundingError(
             "Include one {result} placeholder for the calculated value."
@@ -100,7 +110,10 @@ def resolve_citations(
                 raise GroundingError("Cited columns must belong to the retrieved row.")
             if quote is None:
                 raise GroundingError(
-                    f"Claim {index} must cite a valid source line that contains the evidence."
+                    f"Claim {index} cites unavailable line {citation.line} in "
+                    f"chunk {citation.chunk_id}. Copy the chunk ID and line number "
+                    "from the same tool passage containing the evidence. Drop the "
+                    "invalid citation if another cited line already supports the claim."
                 )
             citations.append((passage, quote))
         render_claim(claim, evidence)

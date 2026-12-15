@@ -1,5 +1,6 @@
 import asyncio
 from datetime import date
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from app.assistant.agent import REFUSALS, build_agent, render_answer, run_answer
 from app.assistant.outputs import GroundedAnswer
 from app.assistant.retrieval_tools import DocumentAgentDeps
 from app.chat.schemas import TextPart, UIMessage
+from app.grounding.tables import table_for_quote
 from app.retrieval.retriever import DocumentRetriever, Passage, SearchHit
 
 PASSAGE = Passage(
@@ -55,6 +57,14 @@ def claim(chunk_id=PASSAGE.chunk_id, line=2, **extra):
     }
 
 
+def legacy_calculation():
+    answer = claim()
+    answer["claims"][0].update(
+        calculation="difference", text="Sales changed by {result}."
+    )
+    return answer
+
+
 def test_legacy_passage_uses_quoted_line_when_model_supplies_a_column():
     deps = DocumentAgentDeps(AsyncMock(spec=DocumentRetriever))
     deps.record([PASSAGE])
@@ -66,12 +76,37 @@ def test_legacy_passage_uses_quoted_line_when_model_supplies_a_column():
     assert citation.data.columns == []
 
 
+def test_legacy_google_cloud_citation_reads_years_below_spanning_header():
+    markdown_dir = Path(__file__).resolve().parents[3] / "data" / "markdown"
+    filing = next((markdown_dir / "2024").glob("googl_10-k_*.md"))
+    markdown = filing.read_text()
+    line = next(
+        line
+        for line in markdown.splitlines()
+        if line.startswith("| Google Cloud ") and "43,229" in line
+    )
+    quote = " | ".join(cell.strip() for cell in line.split("|")).strip()
+
+    table = table_for_quote(markdown, quote)
+
+    assert table is not None
+    assert table.headers == [
+        "Category",
+        "FY2023 (USD millions)",
+        "FY2024 (USD millions)",
+    ]
+    assert len(table.rows) == 10
+    assert table.cited_row is not None
+    assert table.rows[table.cited_row] == ["Google Cloud", "33,088", "43,229"]
+
+
 @pytest.mark.parametrize(
     "invalid",
     [
         claim(UUID(int=2)),
         claim(line=3),
         claim(quote="Fabricated quote"),
+        legacy_calculation(),
     ],
 )
 def test_agent_retries_bad_evidence_and_renders_server_metadata(invalid):
@@ -90,6 +125,10 @@ def test_agent_retries_bad_evidence_and_renders_server_metadata(invalid):
 
     def model(messages, info):
         last = messages[-1].parts[0]
+        if isinstance(last, RetryPromptPart) and invalid["claims"][0].get(
+            "calculation"
+        ):
+            assert "Set calculation to null" in str(last.content)
         if not isinstance(last, (ToolReturnPart, RetryPromptPart)):
             return ModelResponse(
                 parts=[
@@ -126,7 +165,7 @@ def test_agent_retries_bad_evidence_and_renders_server_metadata(invalid):
     retriever.search.assert_awaited_once()
 
 
-def test_agent_fails_closed_after_one_correction_and_blocks_unsurfaced_reads():
+def test_agent_fails_closed_after_bounded_corrections_and_blocks_unsurfaced_reads():
     retriever = AsyncMock(spec=DocumentRetriever)
     calls = []
 
@@ -149,7 +188,7 @@ def test_agent_fails_closed_after_one_correction_and_blocks_unsurfaced_reads():
                 [],
             )
         )
-    assert len(calls) == 3
+    assert len(calls) == 4
     retriever.read_chunk.assert_not_awaited()
 
 

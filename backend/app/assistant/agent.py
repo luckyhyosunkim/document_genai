@@ -50,7 +50,7 @@ def build_agent(model: Model) -> Agent[DocumentAgentDeps, GroundedAnswer]:
         output_type=GroundedAnswer,
         instructions=INSTRUCTIONS,
         toolsets=[retrieval_tools],
-        retries=1,
+        retries={"tools": 1, "output": 2},
         capabilities=[hooks],
     )
 
